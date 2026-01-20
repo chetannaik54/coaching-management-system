@@ -1,0 +1,1 @@
+<img src="{{ asset('logo/xevora-no-bg.png') }}" alt="" class="w-60">
