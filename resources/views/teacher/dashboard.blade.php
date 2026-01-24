@@ -95,7 +95,7 @@
                                                 <p class="text-xs text-gray-500 mt-1">{{ $batch->students()->count() }} students enrolled</p>
                                             </div>
                                             <div class="text-right">
-                                                <a href="{{ route('teacher.attendance.markAttendance', $batch) }}" class="text-blue-600 hover:text-blue-800 text-sm font-medium">
+                                                <a href="{{ route('teacher.attendance.mark', $batch) }}" class="text-blue-600 hover:text-blue-800 text-sm font-medium">
                                                     Mark Attendance
                                                 </a>
                                             </div>
@@ -168,18 +168,21 @@
 
                 <!-- Right Column -->
                 <div class="space-y-6">
+                    <!-- Calendar Widget -->
+                    @livewire('dashboard-calendar-widget', ['size' => 'compact'])
+
                     <!-- Quick Actions -->
                     <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                         <div class="p-6">
                             <h3 class="text-lg font-medium text-gray-900 mb-4">Quick Actions</h3>
                             <div class="space-y-2">
-                                <a href="{{ route('teacher.assignments') }}" class="block p-3 text-blue-600 hover:bg-blue-50 rounded-lg transition font-medium">
-                                    📝 Create Assignment
+                                <a href="{{ route('teacher.assignments.index') }}" class="block p-3 text-blue-600 hover:bg-blue-50 rounded-lg transition font-medium">
+                                    📝 View Assignments
                                 </a>
                                 <a href="{{ route('teacher.attendance.todays-classes') }}" class="block p-3 text-blue-600 hover:bg-blue-50 rounded-lg transition font-medium">
                                     ✓ Mark Attendance
                                 </a>
-                                <a href="{{ route('teacher.tests') }}" class="block p-3 text-blue-600 hover:bg-blue-50 rounded-lg transition font-medium">
+                                <a href="{{ route('teacher.tests.index') }}" class="block p-3 text-blue-600 hover:bg-blue-50 rounded-lg transition font-medium">
                                     📊 Create Test
                                 </a>
                                 <a href="{{ route('teacher.announcements') }}" class="block p-3 text-blue-600 hover:bg-blue-50 rounded-lg transition font-medium">

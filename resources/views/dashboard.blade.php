@@ -7,6 +7,11 @@
 
     <div class="py-12">
         <div class="max-w-10xl mx-auto sm:px-6 lg:px-8">
+            <!-- Real-time Dashboard Component -->
+            @if(Auth::user()->hasRole(['admin', 'owner', 'teacher']))
+                <x-real-time-dashboard :user="Auth::user()" :dashboard-data="$dashboardData ?? []" />
+            @endif
+
             <!-- Welcome Message -->
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg mb-6">
                 <div class="p-6 text-gray-900">

@@ -63,6 +63,7 @@ return [
                 'fees.create' => 'Create fee plans',
                 'fees.edit' => 'Edit fee plans',
                 'fees.delete' => 'Delete fee plans',
+                'fees.assign' => 'Assign fees to students',
                 'fee-records.view' => 'View fee records',
                 'fee-records.create' => 'Create fee records',
                 'fee-records.edit' => 'Edit fee records',

@@ -41,4 +41,48 @@ return [
         'webhook_secret' => env('RAZORPAY_WEBHOOK_SECRET'),
     ],
 
+    // SMS Configuration
+    'sms' => [
+        'provider' => env('SMS_PROVIDER', 'twilio'),
+    ],
+
+    // Twilio Configuration
+    'twilio' => [
+        'sid' => env('TWILIO_SID'),
+        'token' => env('TWILIO_TOKEN'),
+        'from' => env('TWILIO_FROM'),
+        'whatsapp_from' => env('TWILIO_WHATSAPP_FROM'),
+    ],
+
+    // TextLocal Configuration (Indian SMS Provider)
+    'textlocal' => [
+        'api_key' => env('TEXTLOCAL_API_KEY'),
+        'sender' => env('TEXTLOCAL_SENDER'),
+    ],
+
+    // MSG91 Configuration (Indian SMS Provider)
+    'msg91' => [
+        'auth_key' => env('MSG91_AUTH_KEY'),
+        'sender_id' => env('MSG91_SENDER_ID'),
+        'route' => env('MSG91_ROUTE', '4'),
+    ],
+
+    // WhatsApp Configuration
+    'whatsapp' => [
+        'provider' => env('WHATSAPP_PROVIDER', 'twilio'),
+    ],
+
+    // WhatsApp Business API Configuration
+    'whatsapp_business' => [
+        'access_token' => env('WHATSAPP_BUSINESS_ACCESS_TOKEN'),
+        'phone_number_id' => env('WHATSAPP_BUSINESS_PHONE_NUMBER_ID'),
+        'webhook_verify_token' => env('WHATSAPP_BUSINESS_WEBHOOK_VERIFY_TOKEN'),
+    ],
+
+    // Gupshup Configuration
+    'gupshup' => [
+        'api_key' => env('GUPSHUP_API_KEY'),
+        'app_name' => env('GUPSHUP_APP_NAME'),
+    ],
+
 ];

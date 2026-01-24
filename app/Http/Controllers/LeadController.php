@@ -168,6 +168,32 @@ class LeadController extends Controller
     }
 
     /**
+     * Show the form for converting lead to student
+     */
+    public function showConvertForm(Lead $lead)
+    {
+        $this->authorize('leads.edit');
+
+        if ($lead->isConverted()) {
+            return redirect()->route('leads.show', $lead)
+                ->with('error', 'Lead is already converted to a student.');
+        }
+
+        $batches = \App\Models\Batch::where('branch_id', auth()->user()->branch_id)
+            ->where('status', 'active')
+            ->with('teacher')
+            ->orderBy('name')
+            ->get();
+
+        $fees = \App\Models\Fee::where('branch_id', auth()->user()->branch_id)
+            ->where('status', 'active')
+            ->orderBy('name')
+            ->get();
+
+        return view('leads.convert', compact('lead', 'batches', 'fees'));
+    }
+
+    /**
      * Convert lead to student
      */
     public function convertToStudent(Request $request, Lead $lead)
@@ -182,16 +208,80 @@ class LeadController extends Controller
             'student_name' => 'required|string|max:255',
             'student_email' => 'required|email|max:255',
             'student_phone' => 'required|string|max:20',
+            'date_of_birth' => 'nullable|date|before:today',
+            'guardian_name' => 'nullable|string|max:255',
+            'guardian_phone' => 'nullable|string|max:20',
+            'address' => 'nullable|string|max:500',
+            'batch_ids' => 'nullable|array',
+            'batch_ids.*' => 'exists:batches,id',
+            'enrollment_date' => 'required|date',
+            'fee_id' => 'nullable|exists:fees,id',
+            'fee_due_date' => 'nullable|date|after:today',
+            'conversion_notes' => 'nullable|string|max:1000',
         ]);
 
-        $student = $lead->convertToStudent([
-            'name' => $validated['student_name'],
-            'email' => $validated['student_email'],
-            'phone' => $validated['student_phone'],
-        ]);
+        try {
+            \DB::beginTransaction();
 
-        return redirect()->route('students.show', $student)
-            ->with('success', 'Lead converted to student successfully.');
+            // Create the student
+            $student = $lead->convertToStudent([
+                'name' => $validated['student_name'],
+                'email' => $validated['student_email'],
+                'phone' => $validated['student_phone'],
+                'date_of_birth' => $validated['date_of_birth'],
+                'guardian_name' => $validated['guardian_name'],
+                'guardian_phone' => $validated['guardian_phone'],
+                'address' => $validated['address'],
+            ]);
+
+            // Enroll in selected batches
+            if (!empty($validated['batch_ids'])) {
+                foreach ($validated['batch_ids'] as $batchId) {
+                    \App\Models\Enrollment::create([
+                        'student_id' => $student->id,
+                        'batch_id' => $batchId,
+                        'enrollment_date' => $validated['enrollment_date'],
+                        'status' => 'active',
+                    ]);
+                }
+            }
+
+            // Assign fee plan if selected
+            if (!empty($validated['fee_id'])) {
+                $fee = \App\Models\Fee::find($validated['fee_id']);
+                
+                \App\Models\FeeRecord::create([
+                    'student_id' => $student->id,
+                    'fee_id' => $fee->id,
+                    'amount' => $fee->amount,
+                    'due_date' => $validated['fee_due_date'] ?? now()->addDays(7),
+                    'status' => 'pending',
+                    'installment_number' => 1,
+                    'total_installments' => $fee->installments ?? 1,
+                ]);
+            }
+
+            // Add conversion notes to lead
+            if (!empty($validated['conversion_notes'])) {
+                $existingNotes = $lead->follow_up_notes ?? '';
+                $lead->update([
+                    'follow_up_notes' => $existingNotes . 
+                        ($existingNotes ? "\n\n" : '') . 
+                        "Conversion Notes: " . $validated['conversion_notes']
+                ]);
+            }
+
+            \DB::commit();
+
+            return redirect()->route('students.show', $student)
+                ->with('success', 'Lead converted to student successfully with batch enrollments and fee assignments.');
+
+        } catch (\Exception $e) {
+            \DB::rollback();
+            
+            return back()->withInput()
+                ->with('error', 'Failed to convert lead to student. Please try again.');
+        }
     }
 
     /**

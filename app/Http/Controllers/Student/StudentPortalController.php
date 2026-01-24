@@ -120,7 +120,51 @@ class StudentPortalController extends Controller
             ->where('batches.status', 'active')
             ->get();
 
-        return view('student.classes', compact('student', 'myBatches'));
+        // Create weekly schedule for the classes view
+        $schedule = [];
+        $days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+        
+        foreach ($days as $day) {
+            $schedule[$day] = [];
+            foreach ($myBatches as $batch) {
+                // Handle different formats of days_of_week
+                $daysOfWeek = [];
+                if (is_array($batch->days_of_week)) {
+                    $daysOfWeek = array_map('strtolower', $batch->days_of_week);
+                } elseif (is_string($batch->days_of_week)) {
+                    // Try to decode JSON first
+                    $decoded = json_decode($batch->days_of_week, true);
+                    if ($decoded && is_array($decoded)) {
+                        $daysOfWeek = array_map('strtolower', $decoded);
+                    } else {
+                        // Fallback to comma-separated string
+                        $daysOfWeek = array_map('trim', array_map('strtolower', explode(',', $batch->days_of_week)));
+                    }
+                }
+                
+                if (in_array($day, $daysOfWeek)) {
+                    // Create a class object with the necessary properties
+                    $classInfo = (object) [
+                        'name' => $batch->name,
+                        'subject' => $batch->subject ?? $batch->name,
+                        'teacher' => $batch->teacher,
+                        'start_time' => $batch->start_time ? date('g:i A', strtotime($batch->start_time)) : 'TBA',
+                        'end_time' => $batch->end_time ? date('g:i A', strtotime($batch->end_time)) : 'TBA',
+                        'room' => $batch->room ?? null,
+                        'batch_id' => $batch->id
+                    ];
+                    $schedule[$day][] = $classInfo;
+                }
+            }
+            // Sort by start time
+            usort($schedule[$day], function($a, $b) {
+                $timeA = strtotime($a->start_time);
+                $timeB = strtotime($b->start_time);
+                return $timeA <=> $timeB;
+            });
+        }
+
+        return view('student.classes', compact('student', 'myBatches', 'schedule'));
     }
 
     // 3. Schedule / Timetable
@@ -185,7 +229,7 @@ class StudentPortalController extends Controller
             $total = $batchAttendance->count();
             $present = $batchAttendance->where('status', 'present')->count();
             
-            $batchStats[$batch->id] = [
+            $batchStats[] = [
                 'batch' => $batch,
                 'total' => $total,
                 'present' => $present,

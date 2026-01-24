@@ -161,8 +161,136 @@
                             </button>
                         </div>
                     </form>
+
+                    <!-- Conflict Alert Section -->
+                    <div id="conflict-alert" class="mt-6 hidden">
+                        <div class="bg-red-50 border border-red-200 rounded-md p-4">
+                            <div class="flex">
+                                <div class="flex-shrink-0">
+                                    <svg class="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
+                                    </svg>
+                                </div>
+                                <div class="ml-3">
+                                    <h3 class="text-sm font-medium text-red-800">Scheduling Conflicts Detected</h3>
+                                    <div class="mt-2 text-sm text-red-700" id="conflict-details">
+                                        <!-- Conflict details will be populated here -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
-</x-app-layout>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.querySelector('form');
+            const conflictAlert = document.getElementById('conflict-alert');
+            const conflictDetails = document.getElementById('conflict-details');
+            
+            // Fields to monitor for conflicts
+            const teacherField = document.querySelector('select[name="teacher_id"]');
+            const roomField = document.querySelector('input[name="room"]');
+            const startTimeField = document.querySelector('input[name="start_time"]');
+            const endTimeField = document.querySelector('input[name="end_time"]');
+            const dayCheckboxes = document.querySelectorAll('input[name="days_of_week[]"]');
+            
+            let conflictCheckTimeout;
+            
+            function checkConflicts() {
+                // Clear previous timeout
+                clearTimeout(conflictCheckTimeout);
+                
+                // Set new timeout to avoid too many requests
+                conflictCheckTimeout = setTimeout(() => {
+                    const teacherId = teacherField.value;
+                    const room = roomField.value;
+                    const startTime = startTimeField.value;
+                    const endTime = endTimeField.value;
+                    const selectedDays = Array.from(dayCheckboxes)
+                        .filter(cb => cb.checked)
+                        .map(cb => cb.value);
+                    
+                    // Only check if we have minimum required data
+                    if (!startTime || !endTime || selectedDays.length === 0) {
+                        conflictAlert.classList.add('hidden');
+                        return;
+                    }
+                    
+                    // Only check if teacher or room is specified
+                    if (!teacherId && !room) {
+                        conflictAlert.classList.add('hidden');
+                        return;
+                    }
+                    
+                    const formData = new FormData();
+                    if (teacherId) formData.append('teacher_id', teacherId);
+                    if (room) formData.append('room', room);
+                    formData.append('start_time', startTime);
+                    formData.append('end_time', endTime);
+                    formData.append('exclude_batch_id', '{{ $batch->id }}'); // Exclude current batch
+                    selectedDays.forEach(day => formData.append('days_of_week[]', day));
+                    formData.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+                    
+                    fetch('{{ route("batches.check-conflicts") }}', {
+                        method: 'POST',
+                        body: formData,
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.has_conflicts) {
+                            displayConflicts(data.conflicts);
+                            conflictAlert.classList.remove('hidden');
+                        } else {
+                            conflictAlert.classList.add('hidden');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error checking conflicts:', error);
+                    });
+                }, 500); // 500ms delay
+            }
+            
+            function displayConflicts(conflicts) {
+                let html = '';
+                
+                if (conflicts.teacher) {
+                    html += '<div class="mb-3"><strong>Teacher Conflicts:</strong><ul class="list-disc list-inside mt-1">';
+                    conflicts.teacher.forEach(conflict => {
+                        html += `<li>${conflict.name} (${conflict.subject}) - ${conflict.days} at ${conflict.time}`;
+                        if (conflict.room) html += ` in ${conflict.room}`;
+                        html += '</li>';
+                    });
+                    html += '</ul></div>';
+                }
+                
+                if (conflicts.room) {
+                    html += '<div><strong>Room Conflicts:</strong><ul class="list-disc list-inside mt-1">';
+                    conflicts.room.forEach(conflict => {
+                        html += `<li>${conflict.name} (${conflict.subject}) with ${conflict.teacher} - ${conflict.days} at ${conflict.time}</li>`;
+                    });
+                    html += '</ul></div>';
+                }
+                
+                conflictDetails.innerHTML = html;
+            }
+            
+            // Add event listeners
+            teacherField.addEventListener('change', checkConflicts);
+            roomField.addEventListener('input', checkConflicts);
+            startTimeField.addEventListener('change', checkConflicts);
+            endTimeField.addEventListener('change', checkConflicts);
+            dayCheckboxes.forEach(checkbox => {
+                checkbox.addEventListener('change', checkConflicts);
+            });
+            
+            // Check for conflicts on page load
+            checkConflicts();
+        });
+    </script>

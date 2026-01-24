@@ -1,8 +1,10 @@
-@extends('layouts.app')
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Lead Details') }}</h2>
+    </x-slot>
 
-@section('content')
-<div class="py-12">
-    <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
+    <div class="py-6">
+        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
         <div class="bg-white rounded-lg shadow">
             <div class="px-6 py-4 border-b flex justify-between items-center">
                 <h1 class="text-2xl font-bold text-gray-900">{{ $lead->name }}</h1>
@@ -112,15 +114,13 @@
                 @elseif(!$lead->isLost())
                 <div class="flex gap-2">
                     @can('leads.edit')
-                    <form action="{{ route('leads.convert-to-student', $lead) }}" method="POST" class="inline">
-                        @csrf
-                        <button type="submit" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded">
-                            Convert to Student
-                        </button>
-                    </form>
+                    <a href="{{ route('leads.convert-form', $lead) }}" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded">
+                        Convert to Student
+                    </a>
                     <form action="{{ route('leads.mark-as-lost', $lead) }}" method="POST" class="inline">
                         @csrf
-                        <button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded">
+                        <button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded" 
+                                onclick="return confirm('Are you sure you want to mark this lead as lost?')">
                             Mark as Lost
                         </button>
                     </form>
@@ -138,4 +138,4 @@
         </div>
     </div>
 </div>
-@endsection
+</x-app-layout>

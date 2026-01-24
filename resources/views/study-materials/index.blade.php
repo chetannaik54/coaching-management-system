@@ -4,7 +4,7 @@
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">
                 {{ __('Study Materials') }}
             </h2>
-            @can('study-materials.create')
+            @can('materials.upload')
                 <a href="{{ route('study-materials.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
                     + New Material
                 </a>
@@ -63,10 +63,10 @@
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                             <a href="{{ route('study-materials.show', $material) }}" class="text-blue-600 hover:text-blue-900 mr-3">View</a>
-                                            @can('study-materials.edit')
+                                            @can('materials.edit')
                                                 <a href="{{ route('study-materials.edit', $material) }}" class="text-indigo-600 hover:text-indigo-900 mr-3">Edit</a>
                                             @endcan
-                                            @can('study-materials.delete')
+                                            @can('materials.delete')
                                                 <form method="POST" action="{{ route('study-materials.destroy', $material) }}" class="inline" onsubmit="return confirm('Are you sure?');">
                                                     @csrf
                                                     @method('DELETE')
@@ -91,7 +91,7 @@
                         </svg>
                         <h3 class="mt-2 text-sm font-medium text-gray-900">No study materials</h3>
                         <p class="mt-1 text-sm text-gray-500">Get started by creating a new study material.</p>
-                        @can('study-materials.create')
+                        @can('materials.upload')
                             <div class="mt-6">
                                 <a href="{{ route('study-materials.create') }}" class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700">
                                     + New Material

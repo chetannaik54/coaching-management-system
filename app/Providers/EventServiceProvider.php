@@ -7,10 +7,15 @@ use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvi
 use App\Events\PaymentCompleted;
 use App\Events\AssignmentCreated;
 use App\Events\AssignmentGraded;
+use App\Events\AttendanceMarked;
+use App\Events\StudentEnrolled;
+use App\Events\FeePaymentReceived;
+use App\Events\LeadStatusChanged;
 use App\Listeners\SendWelcomeEmail;
 use App\Listeners\SendPaymentConfirmation;
 use App\Listeners\SendAssignmentNotification;
 use App\Listeners\SendAssignmentGradedNotification;
+use App\Listeners\BroadcastDashboardUpdates;
 
 class EventServiceProvider extends ServiceProvider
 {
@@ -32,6 +37,27 @@ class EventServiceProvider extends ServiceProvider
         AssignmentGraded::class => [
             SendAssignmentGradedNotification::class,
         ],
+        // AttendanceMarked::class => [
+        //     BroadcastDashboardUpdates::class . '@handleAttendanceMarked',
+        // ],
+        // StudentEnrolled::class => [
+        //     BroadcastDashboardUpdates::class . '@handleStudentEnrolled',
+        // ],
+        // FeePaymentReceived::class => [
+        //     BroadcastDashboardUpdates::class . '@handleFeePaymentReceived',
+        // ],
+        // LeadStatusChanged::class => [
+        //     BroadcastDashboardUpdates::class . '@handleLeadStatusChanged',
+        // ],
+    ];
+
+    /**
+     * The subscriber classes to register.
+     *
+     * @var array
+     */
+    protected $subscribe = [
+        // BroadcastDashboardUpdates::class,
     ];
 
     /**

@@ -19,6 +19,8 @@ class StudyMaterial extends Model
         'file_path',
         'external_link',
         'file_size',
+        'version',
+        'original_filename',
         'status',
     ];
 
@@ -59,5 +61,42 @@ class StudyMaterial extends Model
         }
         
         return round($bytes, 2) . ' ' . $units[$i];
+    }
+
+    /**
+     * Generate versioned filename with date
+     */
+    public function generateVersionedFilename($originalFilename, $batchId)
+    {
+        $extension = pathinfo($originalFilename, PATHINFO_EXTENSION);
+        $basename = pathinfo($originalFilename, PATHINFO_FILENAME);
+        $date = now()->format('Y-m-d_H-i-s');
+        
+        return "batch_{$batchId}/{$basename}_{$date}.{$extension}";
+    }
+
+    /**
+     * Get all versions of this material (same title and batch)
+     */
+    public function getVersions()
+    {
+        return static::where('batch_id', $this->batch_id)
+            ->where('title', $this->title)
+            ->where('id', '!=', $this->id)
+            ->orderBy('created_at', 'desc')
+            ->get();
+    }
+
+    /**
+     * Check if this is the latest version
+     */
+    public function isLatestVersion()
+    {
+        $latest = static::where('batch_id', $this->batch_id)
+            ->where('title', $this->title)
+            ->orderBy('created_at', 'desc')
+            ->first();
+            
+        return $latest && $latest->id === $this->id;
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Events\FeePaymentReceived;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -31,6 +32,15 @@ class FeeRecord extends Model
         'paid_date' => 'date',
         'status' => 'string',
     ];
+
+    protected static function booted()
+    {
+        static::updated(function ($feeRecord) {
+            if ($feeRecord->wasChanged('paid_amount') && $feeRecord->paid_amount > $feeRecord->getOriginal('paid_amount')) {
+                event(new FeePaymentReceived($feeRecord));
+            }
+        });
+    }
 
     // Relationships
     public function student()

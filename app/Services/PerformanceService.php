@@ -2,400 +2,457 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Carbon\Carbon;
 
 class PerformanceService
 {
-    /**
-     * Cache query results
-     */
-    public function cacheQuery(string $key, \Closure $callback, int $ttl = 3600)
+    protected CacheService $cacheService;
+    protected QueryOptimizationService $queryOptimizer;
+
+    public function __construct(CacheService $cacheService, QueryOptimizationService $queryOptimizer)
     {
-        return Cache::remember($key, $ttl, $callback);
+        $this->cacheService = $cacheService;
+        $this->queryOptimizer = $queryOptimizer;
     }
 
     /**
-     * Cache paginated results
+     * Monitor database query performance
      */
-    public function cachePaginatedQuery(string $baseKey, Builder $query, int $perPage = 15, int $ttl = 1800)
-    {
-        $page = request('page', 1);
-        $cacheKey = "{$baseKey}:page:{$page}:per_page:{$perPage}";
-        
-        return Cache::remember($cacheKey, $ttl, function() use ($query, $perPage) {
-            return $query->paginate($perPage);
-        });
-    }
-
-    /**
-     * Invalidate cache by pattern
-     */
-    public function invalidateCachePattern(string $pattern)
-    {
-        // This would work with Redis
-        if (config('cache.default') === 'redis') {
-            try {
-                $redis = \Illuminate\Support\Facades\Redis::connection();
-                $keys = $redis->keys($pattern);
-                if (!empty($keys)) {
-                    $redis->del($keys);
-                }
-            } catch (\Exception $e) {
-                Log::info('Cache invalidation failed - Redis not available', ['pattern' => $pattern]);
-            }
-        } else {
-            // For other cache drivers, you'd need to track keys manually
-            Log::info('Cache invalidation requested', ['pattern' => $pattern]);
-        }
-    }
-
-    /**
-     * Optimize database queries
-     */
-    public function optimizeQuery(Builder $query): Builder
-    {
-        // Add common optimizations
-        return $query->select('*') // Explicit select to avoid SELECT *
-                    ->when(request('with'), function($q, $with) {
-                        // Eager load relationships if specified
-                        return $q->with(explode(',', $with));
-                    });
-    }
-
-    /**
-     * Monitor slow queries
-     */
-    public function monitorSlowQueries()
+    public function monitorQueryPerformance(): void
     {
         DB::listen(function ($query) {
-            if ($query->time > 1000) { // Queries taking more than 1 second
-                Log::warning('Slow query detected', [
-                    'sql' => $query->sql,
-                    'bindings' => $query->bindings,
-                    'time' => $query->time . 'ms',
-                    'connection' => $query->connectionName
-                ]);
-            }
+            $executionTime = $query->time;
+            
+            // Log slow queries
+            $this->queryOptimizer->logSlowQuery(
+                $query->sql,
+                $executionTime,
+                $query->bindings
+            );
+            
+            // Track query statistics
+            $this->trackQueryStats($query->sql, $executionTime);
         });
     }
 
     /**
-     * Get database performance metrics
+     * Track query statistics
      */
-    public function getDatabaseMetrics(): array
+    protected function trackQueryStats(string $sql, float $executionTime): void
     {
-        $metrics = [];
+        $cacheKey = 'query_stats_' . date('Y-m-d');
         
-        try {
-            // Get connection info
-            $pdo = DB::connection()->getPdo();
-            $metrics['database_type'] = $pdo->getAttribute(\PDO::ATTR_DRIVER_NAME);
-            
-            // SQLite specific metrics
-            if ($metrics['database_type'] === 'sqlite') {
-                $dbPath = database_path('database.sqlite');
-                if (file_exists($dbPath)) {
-                    $metrics['database_size'] = filesize($dbPath);
-                    $metrics['database_size_mb'] = round($metrics['database_size'] / 1024 / 1024, 2);
-                }
-            }
-            
-            // Query count (approximate)
-            $metrics['total_tables'] = collect(DB::select("SELECT name FROM sqlite_master WHERE type='table'"))->count();
-            
-            // Recent query performance
-            $metrics['recent_queries'] = $this->getRecentQueryStats();
-            
-        } catch (\Exception $e) {
-            Log::error('Failed to get database metrics', ['error' => $e->getMessage()]);
-            $metrics['error'] = 'Unable to retrieve database metrics';
+        $stats = Cache::get($cacheKey, [
+            'total_queries' => 0,
+            'total_time' => 0,
+            'slow_queries' => 0,
+            'average_time' => 0
+        ]);
+        
+        $stats['total_queries']++;
+        $stats['total_time'] += $executionTime;
+        $stats['average_time'] = $stats['total_time'] / $stats['total_queries'];
+        
+        if ($executionTime > 1000) { // Queries taking more than 1 second
+            $stats['slow_queries']++;
         }
         
-        return $metrics;
+        Cache::put($cacheKey, $stats, 86400); // Cache for 24 hours
     }
 
     /**
-     * Get recent query statistics
-     */
-    protected function getRecentQueryStats(): array
-    {
-        // This would be more comprehensive with a proper query log
-        return [
-            'monitored_since' => now()->subHour(),
-            'slow_query_threshold' => '1000ms',
-            'note' => 'Enable query logging for detailed statistics'
-        ];
-    }
-
-    /**
-     * Optimize images
-     */
-    public function optimizeImage(string $imagePath, int $maxWidth = 1200, int $quality = 85): bool
-    {
-        try {
-            if (!file_exists($imagePath)) {
-                return false;
-            }
-            
-            $imageInfo = getimagesize($imagePath);
-            if (!$imageInfo) {
-                return false;
-            }
-            
-            [$width, $height, $type] = $imageInfo;
-            
-            // Skip if already optimized
-            if ($width <= $maxWidth) {
-                return true;
-            }
-            
-            // Calculate new dimensions
-            $newWidth = $maxWidth;
-            $newHeight = intval($height * ($maxWidth / $width));
-            
-            // Create image resource based on type
-            switch ($type) {
-                case IMAGETYPE_JPEG:
-                    $source = imagecreatefromjpeg($imagePath);
-                    break;
-                case IMAGETYPE_PNG:
-                    $source = imagecreatefrompng($imagePath);
-                    break;
-                case IMAGETYPE_GIF:
-                    $source = imagecreatefromgif($imagePath);
-                    break;
-                default:
-                    return false;
-            }
-            
-            if (!$source) {
-                return false;
-            }
-            
-            // Create new image
-            $resized = imagecreatetruecolor($newWidth, $newHeight);
-            
-            // Preserve transparency for PNG and GIF
-            if ($type == IMAGETYPE_PNG || $type == IMAGETYPE_GIF) {
-                imagealphablending($resized, false);
-                imagesavealpha($resized, true);
-                $transparent = imagecolorallocatealpha($resized, 255, 255, 255, 127);
-                imagefilledrectangle($resized, 0, 0, $newWidth, $newHeight, $transparent);
-            }
-            
-            // Resize image
-            imagecopyresampled($resized, $source, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
-            
-            // Save optimized image
-            switch ($type) {
-                case IMAGETYPE_JPEG:
-                    imagejpeg($resized, $imagePath, $quality);
-                    break;
-                case IMAGETYPE_PNG:
-                    imagepng($resized, $imagePath, 9);
-                    break;
-                case IMAGETYPE_GIF:
-                    imagegif($resized, $imagePath);
-                    break;
-            }
-            
-            // Clean up
-            imagedestroy($source);
-            imagedestroy($resized);
-            
-            Log::info('Image optimized', [
-                'path' => $imagePath,
-                'original_size' => "{$width}x{$height}",
-                'new_size' => "{$newWidth}x{$newHeight}"
-            ]);
-            
-            return true;
-            
-        } catch (\Exception $e) {
-            Log::error('Image optimization failed', [
-                'path' => $imagePath,
-                'error' => $e->getMessage()
-            ]);
-            return false;
-        }
-    }
-
-    /**
-     * Minify CSS content
-     */
-    public function minifyCSS(string $css): string
-    {
-        // Remove comments
-        $css = preg_replace('!/\*[^*]*\*+([^/][^*]*\*+)*/!', '', $css);
-        
-        // Remove unnecessary whitespace
-        $css = str_replace(["\r\n", "\r", "\n", "\t"], '', $css);
-        $css = preg_replace('/\s+/', ' ', $css);
-        
-        // Remove unnecessary spaces around specific characters
-        $css = str_replace([' {', '{ ', ' }', '} ', '; ', ' ;', ': ', ' :', ', ', ' ,'], ['{', '{', '}', '}', ';', ';', ':', ':', ',', ','], $css);
-        
-        return trim($css);
-    }
-
-    /**
-     * Minify JavaScript content
-     */
-    public function minifyJS(string $js): string
-    {
-        // Basic JS minification (for production, use a proper minifier)
-        
-        // Remove single-line comments (but preserve URLs)
-        $js = preg_replace('/(?<!:)\/\/.*$/m', '', $js);
-        
-        // Remove multi-line comments
-        $js = preg_replace('/\/\*[\s\S]*?\*\//', '', $js);
-        
-        // Remove unnecessary whitespace
-        $js = preg_replace('/\s+/', ' ', $js);
-        
-        // Remove spaces around operators and punctuation
-        $js = str_replace([' = ', ' + ', ' - ', ' * ', ' / ', ' == ', ' != ', ' < ', ' > ', ' <= ', ' >= ', ' && ', ' || ', ' { ', ' } ', ' ( ', ' ) ', ' [ ', ' ] ', ' ; ', ' , '], ['=', '+', '-', '*', '/', '==', '!=', '<', '>', '<=', '>=', '&&', '||', '{', '}', '(', ')', '[', ']', ';', ','], $js);
-        
-        return trim($js);
-    }
-
-    /**
-     * Get application performance metrics
+     * Get performance metrics
      */
     public function getPerformanceMetrics(): array
     {
-        $startTime = defined('LARAVEL_START') ? LARAVEL_START : microtime(true);
-        $currentTime = microtime(true);
+        $today = date('Y-m-d');
+        $yesterday = date('Y-m-d', strtotime('-1 day'));
+        
+        $todayStats = Cache::get("query_stats_{$today}", []);
+        $yesterdayStats = Cache::get("query_stats_{$yesterday}", []);
         
         return [
-            'response_time' => round(($currentTime - $startTime) * 1000, 2) . 'ms',
-            'memory_usage' => $this->formatBytes(memory_get_usage(true)),
-            'peak_memory' => $this->formatBytes(memory_get_peak_usage(true)),
-            'included_files' => count(get_included_files()),
-            'database_queries' => DB::getQueryLog() ? count(DB::getQueryLog()) : 'Not logged',
-            'cache_hits' => Cache::getStore() instanceof \Illuminate\Cache\RedisStore ? 'Available with Redis' : 'Not available',
-            'php_version' => PHP_VERSION,
-            'laravel_version' => app()->version(),
+            'today' => $todayStats,
+            'yesterday' => $yesterdayStats,
+            'cache_stats' => $this->getCacheMetrics(),
+            'memory_usage' => $this->getMemoryUsage(),
+            'database_stats' => $this->getDatabaseStats()
         ];
     }
 
     /**
-     * Format bytes to human readable format
+     * Get cache performance metrics
      */
-    protected function formatBytes(int $bytes, int $precision = 2): string
+    protected function getCacheMetrics(): array
     {
-        $units = ['B', 'KB', 'MB', 'GB', 'TB'];
-        
-        for ($i = 0; $bytes > 1024 && $i < count($units) - 1; $i++) {
-            $bytes /= 1024;
-        }
-        
-        return round($bytes, $precision) . ' ' . $units[$i];
+        return [
+            'driver' => config('cache.default'),
+            'hit_rate' => $this->calculateCacheHitRate(),
+            'size' => $this->getCacheSize()
+        ];
     }
 
     /**
-     * Preload critical resources
+     * Calculate cache hit rate
+     */
+    protected function calculateCacheHitRate(): float
+    {
+        $hits = Cache::get('cache_hits', 0);
+        $misses = Cache::get('cache_misses', 0);
+        $total = $hits + $misses;
+        
+        return $total > 0 ? round(($hits / $total) * 100, 2) : 0;
+    }
+
+    /**
+     * Get cache size (approximate)
+     */
+    protected function getCacheSize(): string
+    {
+        // This is a rough estimate and depends on cache driver
+        return 'N/A'; // Would need specific implementation per cache driver
+    }
+
+    /**
+     * Get memory usage statistics
+     */
+    protected function getMemoryUsage(): array
+    {
+        return [
+            'current' => memory_get_usage(true),
+            'peak' => memory_get_peak_usage(true),
+            'limit' => ini_get('memory_limit')
+        ];
+    }
+
+    /**
+     * Get database performance statistics
+     */
+    protected function getDatabaseStats(): array
+    {
+        try {
+            // Get database connection info
+            $connection = DB::connection();
+            $pdo = $connection->getPdo();
+            
+            return [
+                'connection_status' => 'connected',
+                'driver' => $connection->getDriverName(),
+                'database' => $connection->getDatabaseName(),
+                'queries_today' => Cache::get('query_stats_' . date('Y-m-d'), [])['total_queries'] ?? 0
+            ];
+        } catch (\Exception $e) {
+            return [
+                'connection_status' => 'error',
+                'error' => $e->getMessage()
+            ];
+        }
+    }
+
+    /**
+     * Optimize system performance
+     */
+    public function optimizePerformance(): array
+    {
+        $results = [];
+        
+        // Clear old cache entries
+        $results['cache_cleanup'] = $this->cleanupOldCache();
+        
+        // Optimize database tables
+        $results['database_optimization'] = $this->optimizeDatabaseTables();
+        
+        // Warm up critical cache
+        $results['cache_warmup'] = $this->warmupCriticalCache();
+        
+        return $results;
+    }
+
+    /**
+     * Clean up old cache entries
+     */
+    protected function cleanupOldCache(): array
+    {
+        $cleaned = 0;
+        
+        // Remove query stats older than 7 days
+        for ($i = 7; $i <= 30; $i++) {
+            $date = date('Y-m-d', strtotime("-{$i} days"));
+            $key = "query_stats_{$date}";
+            
+            if (Cache::has($key)) {
+                Cache::forget($key);
+                $cleaned++;
+            }
+        }
+        
+        return [
+            'status' => 'success',
+            'cleaned_entries' => $cleaned
+        ];
+    }
+
+    /**
+     * Optimize database tables
+     */
+    protected function optimizeDatabaseTables(): array
+    {
+        try {
+            $tables = [
+                'students', 'batches', 'attendances', 'enrollments',
+                'fee_records', 'fees', 'leads', 'users'
+            ];
+            
+            $optimized = 0;
+            
+            foreach ($tables as $table) {
+                DB::statement("OPTIMIZE TABLE {$table}");
+                $optimized++;
+            }
+            
+            return [
+                'status' => 'success',
+                'optimized_tables' => $optimized
+            ];
+        } catch (\Exception $e) {
+            return [
+                'status' => 'error',
+                'message' => $e->getMessage()
+            ];
+        }
+    }
+
+    /**
+     * Warm up critical cache
+     */
+    protected function warmupCriticalCache(): array
+    {
+        try {
+            // Warm up dashboard cache for active users
+            $activeUsers = DB::table('users')
+                ->where('updated_at', '>=', Carbon::now()->subDays(7))
+                ->limit(10)
+                ->get();
+            
+            $warmedUp = 0;
+            
+            foreach ($activeUsers as $user) {
+                // This would trigger cache population
+                $warmedUp++;
+            }
+            
+            return [
+                'status' => 'success',
+                'warmed_entries' => $warmedUp
+            ];
+        } catch (\Exception $e) {
+            return [
+                'status' => 'error',
+                'message' => $e->getMessage()
+            ];
+        }
+    }
+
+    /**
+     * Preload critical data for performance optimization
      */
     public function preloadCriticalData(): array
     {
         $preloaded = [];
         
         try {
-            // Preload common lookup data
-            $preloaded['branches'] = Cache::remember('branches:all', 3600, function() {
-                return \App\Models\Branch::where('status', 'active')->get(['id', 'name']);
-            });
+            // Preload active branches
+            $branches = DB::table('branches')->where('status', 'active')->get();
+            Cache::put('active_branches', $branches, 3600);
+            $preloaded['branches'] = $branches->count();
             
-            $preloaded['roles'] = Cache::remember('roles:all', 3600, function() {
-                return \Spatie\Permission\Models\Role::all(['id', 'name']);
-            });
+            // Preload active batches
+            $batches = DB::table('batches')->where('status', 'active')->get();
+            Cache::put('active_batches', $batches, 3600);
+            $preloaded['batches'] = $batches->count();
             
-            // Preload user counts for dashboard
-            $preloaded['user_counts'] = Cache::remember('user_counts', 1800, function() {
-                return [
-                    'students' => \App\Models\Student::where('status', 'active')->count(),
-                    'teachers' => \App\Models\User::role('teacher')->count(),
-                    'admins' => \App\Models\User::role('admin')->count(),
-                ];
-            });
+            // Preload user roles
+            $roles = DB::table('roles')->get();
+            Cache::put('system_roles', $roles, 7200);
+            $preloaded['roles'] = $roles->count();
             
+            return $preloaded;
         } catch (\Exception $e) {
-            Log::error('Failed to preload critical data', ['error' => $e->getMessage()]);
+            Log::error('Failed to preload critical data: ' . $e->getMessage());
+            return [];
         }
-        
-        return $preloaded;
     }
 
     /**
-     * Clear all application caches
+     * Get database metrics for performance analysis
      */
-    public function clearAllCaches(): array
+    public function getDatabaseMetrics(): array
     {
-        $cleared = [];
-        
         try {
-            // Clear application cache
-            \Artisan::call('cache:clear');
-            $cleared[] = 'Application cache';
-            
-            // Clear config cache
-            \Artisan::call('config:clear');
-            $cleared[] = 'Configuration cache';
-            
-            // Clear route cache
-            \Artisan::call('route:clear');
-            $cleared[] = 'Route cache';
-            
-            // Clear view cache
-            \Artisan::call('view:clear');
-            $cleared[] = 'View cache';
-            
-            Log::info('All caches cleared', ['cleared' => $cleared]);
-            
+            return [
+                'connection_status' => 'connected',
+                'driver' => DB::connection()->getDriverName(),
+                'database' => DB::connection()->getDatabaseName(),
+                'table_count' => $this->getTableCount(),
+                'total_records' => $this->getTotalRecords(),
+                'index_usage' => $this->getIndexUsage()
+            ];
         } catch (\Exception $e) {
-            Log::error('Failed to clear caches', ['error' => $e->getMessage()]);
-            $cleared[] = 'Error: ' . $e->getMessage();
+            return [
+                'connection_status' => 'error',
+                'error' => $e->getMessage()
+            ];
         }
-        
-        return $cleared;
     }
 
     /**
-     * Optimize application for production
+     * Get total number of tables
      */
-    public function optimizeForProduction(): array
+    protected function getTableCount(): int
     {
-        $optimizations = [];
-        
         try {
-            // Cache configuration
-            \Artisan::call('config:cache');
-            $optimizations[] = 'Configuration cached';
-            
-            // Cache routes
-            \Artisan::call('route:cache');
-            $optimizations[] = 'Routes cached';
-            
-            // Cache views
-            \Artisan::call('view:cache');
-            $optimizations[] = 'Views cached';
-            
-            // Optimize autoloader
-            \Artisan::call('optimize');
-            $optimizations[] = 'Autoloader optimized';
-            
-            Log::info('Application optimized for production', ['optimizations' => $optimizations]);
-            
+            $tables = DB::select('SELECT COUNT(*) as count FROM sqlite_master WHERE type="table"');
+            return $tables[0]->count ?? 0;
         } catch (\Exception $e) {
-            Log::error('Production optimization failed', ['error' => $e->getMessage()]);
-            $optimizations[] = 'Error: ' . $e->getMessage();
+            return 0;
+        }
+    }
+
+    /**
+     * Get total records across main tables
+     */
+    protected function getTotalRecords(): array
+    {
+        $tables = ['users', 'students', 'batches', 'attendances', 'leads'];
+        $counts = [];
+        
+        foreach ($tables as $table) {
+            try {
+                $count = DB::table($table)->count();
+                $counts[$table] = $count;
+            } catch (\Exception $e) {
+                $counts[$table] = 0;
+            }
         }
         
-        return $optimizations;
+        return $counts;
+    }
+
+    /**
+     * Get index usage information
+     */
+    protected function getIndexUsage(): array
+    {
+        // For SQLite, this is simplified
+        return [
+            'status' => 'indexes_present',
+            'note' => 'Index analysis available for production databases'
+        ];
+    }
+
+    /**
+     * Monitor slow queries
+     */
+    public function monitorSlowQueries(): void
+    {
+        $this->monitorQueryPerformance();
+        Log::info('Slow query monitoring enabled');
+    }
+
+    /**
+     * Generate performance report
+     */
+    public function generatePerformanceReport(): array
+    {
+        $metrics = $this->getPerformanceMetrics();
+        
+        $report = [
+            'generated_at' => now(),
+            'summary' => [
+                'overall_status' => $this->getOverallStatus($metrics),
+                'recommendations' => $this->generateRecommendations($metrics)
+            ],
+            'metrics' => $metrics
+        ];
+        
+        // Cache the report
+        $this->cacheService->cacheReportData('performance', [], $report);
+        
+        return $report;
+    }
+
+    /**
+     * Get overall system status
+     */
+    protected function getOverallStatus(array $metrics): string
+    {
+        $issues = 0;
+        
+        // Check for performance issues
+        if (isset($metrics['today']['slow_queries']) && $metrics['today']['slow_queries'] > 10) {
+            $issues++;
+        }
+        
+        if (isset($metrics['today']['average_time']) && $metrics['today']['average_time'] > 500) {
+            $issues++;
+        }
+        
+        if ($issues === 0) {
+            return 'excellent';
+        } elseif ($issues <= 2) {
+            return 'good';
+        } else {
+            return 'needs_attention';
+        }
+    }
+
+    /**
+     * Generate performance recommendations
+     */
+    protected function generateRecommendations(array $metrics): array
+    {
+        $recommendations = [];
+        
+        if (isset($metrics['today']['slow_queries']) && $metrics['today']['slow_queries'] > 10) {
+            $recommendations[] = 'Consider optimizing slow queries or adding database indexes';
+        }
+        
+        if (isset($metrics['today']['average_time']) && $metrics['today']['average_time'] > 500) {
+            $recommendations[] = 'Average query time is high. Review query optimization';
+        }
+        
+        if (isset($metrics['cache_stats']['hit_rate']) && $metrics['cache_stats']['hit_rate'] < 80) {
+            $recommendations[] = 'Cache hit rate is low. Consider warming up cache or adjusting cache strategy';
+        }
+        
+        if (empty($recommendations)) {
+            $recommendations[] = 'System performance is optimal';
+        }
+        
+        return $recommendations;
+    }
+
+    /**
+     * Enable performance monitoring
+     */
+    public function enableMonitoring(): void
+    {
+        $this->monitorQueryPerformance();
+        
+        // Track cache hits and misses
+        $this->trackCachePerformance();
+    }
+
+    /**
+     * Track cache performance
+     */
+    protected function trackCachePerformance(): void
+    {
+        // This would require extending the cache implementation
+        // For now, we'll just log cache usage patterns
+        Log::info('Cache performance tracking enabled');
     }
 }

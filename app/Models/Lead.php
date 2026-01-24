@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Events\LeadStatusChanged;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -42,6 +43,12 @@ class Lead extends Model
             $user = auth()->user();
             if ($user && !$user->hasRole('owner')) {
                 $builder->where('branch_id', $user->branch_id);
+            }
+        });
+
+        static::updated(function ($lead) {
+            if ($lead->wasChanged('status')) {
+                event(new LeadStatusChanged($lead, $lead->getOriginal('status'), $lead->status));
             }
         });
     }

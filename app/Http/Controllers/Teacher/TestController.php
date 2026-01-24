@@ -172,7 +172,7 @@ class TestController extends Controller
 
     public function publish(Test $test)
     {
-        $this->authorize('update', $test);
+        $this->authorize('publish', $test);
 
         if ($test->testQuestions()->count() === 0) {
             return back()->withErrors(['error' => 'Cannot publish test without questions.']);
@@ -185,7 +185,7 @@ class TestController extends Controller
 
     public function unpublish(Test $test)
     {
-        $this->authorize('update', $test);
+        $this->authorize('publish', $test);
 
         $test->update(['status' => 'draft']);
 
@@ -194,7 +194,7 @@ class TestController extends Controller
 
     public function results(Test $test)
     {
-        $this->authorize('view', $test);
+        $this->authorize('viewResults', $test);
 
         $attempts = TestAttempt::with(['student'])
             ->where('test_id', $test->id)
@@ -204,12 +204,16 @@ class TestController extends Controller
 
         $statistics = $test->getStatistics();
 
-        return view('teacher.tests.results', compact('test', 'attempts', 'statistics'));
+        // Enhanced analytics
+        $testAnalyticsService = new \App\Services\TestAnalyticsService();
+        $detailedAnalytics = $testAnalyticsService->getTestPerformanceAnalytics(['test_id' => $test->id]);
+
+        return view('teacher.tests.results', compact('test', 'attempts', 'statistics', 'detailedAnalytics'));
     }
 
     public function gradeAttempt(TestAttempt $attempt)
     {
-        $this->authorize('update', $attempt->test);
+        $this->authorize('grade', $attempt->test);
 
         $attempt->load(['test.testQuestions', 'student']);
 
@@ -218,7 +222,7 @@ class TestController extends Controller
 
     public function updateGrade(Request $request, TestAttempt $attempt)
     {
-        $this->authorize('update', $attempt->test);
+        $this->authorize('grade', $attempt->test);
 
         $request->validate([
             'manual_grades' => 'required|array',

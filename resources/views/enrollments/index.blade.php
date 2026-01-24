@@ -2,9 +2,14 @@
     <x-slot name="header">
         <div class="flex justify-between items-center">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Student Enrollments') }}</h2>
-            <a href="{{ route('enrollments.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
-                + New Enrollment
-            </a>
+            <div class="flex space-x-3">
+                <a href="{{ route('admin.enrollments.bulk-enroll-form') }}" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded">
+                    📋 Bulk Enroll
+                </a>
+                <a href="{{ route('admin.enrollments.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
+                    + New Enrollment
+                </a>
+            </div>
         </div>
     </x-slot>
 
@@ -23,6 +28,7 @@
                             <tr>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Batch</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Capacity</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Enrolled Date</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
@@ -36,6 +42,20 @@
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                                         {{ $enrollment->batch->name }}
+                                        @if($enrollment->batch->subject)
+                                            <div class="text-xs text-gray-500">{{ $enrollment->batch->subject }}</div>
+                                        @endif
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        {{ $enrollment->batch->getCurrentEnrollmentCount() }}/{{ $enrollment->batch->max_students ?? '∞' }}
+                                        @if($enrollment->batch->max_students)
+                                            @php
+                                                $utilization = ($enrollment->batch->getCurrentEnrollmentCount() / $enrollment->batch->max_students) * 100;
+                                            @endphp
+                                            <div class="w-full bg-gray-200 rounded-full h-2 mt-1">
+                                                <div class="bg-blue-600 h-2 rounded-full" style="width: {{ min($utilization, 100) }}%"></div>
+                                            </div>
+                                        @endif
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                         {{ $enrollment->enrolled_at->format('M d, Y') }}
@@ -48,8 +68,8 @@
                                         </span>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm space-x-2">
-                                        <a href="{{ route('enrollments.edit', $enrollment) }}" class="text-blue-600 hover:text-blue-900">Edit</a>
-                                        <form action="{{ route('enrollments.destroy', $enrollment) }}" method="POST" class="inline" onsubmit="return confirm('Are you sure?')">
+                                        <a href="{{ route('admin.enrollments.edit', $enrollment) }}" class="text-blue-600 hover:text-blue-900">Edit</a>
+                                        <form action="{{ route('admin.enrollments.destroy', $enrollment) }}" method="POST" class="inline" onsubmit="return confirm('Are you sure?')">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="text-red-600 hover:text-red-900">Delete</button>
@@ -58,7 +78,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="5" class="px-6 py-4 text-center text-gray-500">
+                                    <td colspan="6" class="px-6 py-4 text-center text-gray-500">
                                         No enrollments found
                                     </td>
                                 </tr>

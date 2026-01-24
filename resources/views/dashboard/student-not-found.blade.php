@@ -21,7 +21,7 @@
                                     Student Record Not Found
                                 </h3>
                                 <div class="mt-2 text-sm text-red-700">
-                                    <p>We couldn't find a student record associated with your account email ({{ Auth::user()->email }}).</p>
+                                    <p>We couldn't find a student record associated with your account email ({{ $email }}).</p>
                                     <p class="mt-2">Please contact your administrator to:</p>
                                     <ul class="list-disc list-inside mt-1">
                                         <li>Create your student record</li>

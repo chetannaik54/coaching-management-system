@@ -203,7 +203,7 @@ class SecurityService
         
         // Check for XSS patterns
         $xssPatterns = [
-            '/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi',
+            '/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/i',
             '/javascript:/i',
             '/on\w+\s*=/i',
             '/<iframe/i',
@@ -371,7 +371,7 @@ class SecurityService
             'X-Frame-Options' => 'DENY',
             'X-XSS-Protection' => '1; mode=block',
             'Strict-Transport-Security' => 'max-age=31536000; includeSubDomains',
-            'Content-Security-Policy' => "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' https:; connect-src 'self' https:; frame-src https://api.razorpay.com;",
+            'Content-Security-Policy' => "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://education-management-system.test:5173; style-src 'self' 'unsafe-inline' https://fonts.bunny.net https://education-management-system.test:5173; img-src 'self' data: https:; font-src 'self' https: https://fonts.bunny.net; connect-src 'self' https: ws: wss:; frame-src https://api.razorpay.com;",
             'Referrer-Policy' => 'strict-origin-when-cross-origin',
             'Permissions-Policy' => 'geolocation=(), microphone=(), camera=()'
         ];

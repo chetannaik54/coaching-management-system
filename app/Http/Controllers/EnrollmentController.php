@@ -5,14 +5,20 @@ namespace App\Http\Controllers;
 use App\Models\Enrollment;
 use App\Models\Student;
 use App\Models\Batch;
+use App\Services\EnrollmentService;
+use App\Http\Requests\StoreEnrollmentRequest;
+use App\Http\Requests\BulkEnrollmentRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class EnrollmentController extends Controller
 {
-    public function __construct()
+    protected $enrollmentService;
+
+    public function __construct(EnrollmentService $enrollmentService)
     {
         $this->middleware(['auth', 'branch.scope']);
+        $this->enrollmentService = $enrollmentService;
     }
 
     /**
@@ -50,46 +56,23 @@ class EnrollmentController extends Controller
     /**
      * Store new enrollment
      */
-    public function store(Request $request)
+    public function store(StoreEnrollmentRequest $request)
     {
-        $this->authorize('enrollments.create');
+        $validated = $request->validated();
 
-        $validated = $request->validate([
-            'student_id' => 'required|exists:students,id',
-            'batch_id' => 'required|exists:batches,id',
-            'notes' => 'nullable|string',
+        $student = Student::findOrFail($validated['student_id']);
+        $batch = Batch::findOrFail($validated['batch_id']);
+
+        $result = $this->enrollmentService->enrollStudent($student, $batch, [
+            'notes' => $validated['notes'] ?? null
         ]);
 
-        // Check if already enrolled
-        $existing = Enrollment::where('student_id', $validated['student_id'])
-            ->where('batch_id', $validated['batch_id'])
-            ->where('status', 'active')
-            ->first();
-
-        if ($existing) {
-            return back()->with('error', 'Student is already enrolled in this batch');
+        if ($result['success']) {
+            return redirect()->route('admin.enrollments.index')
+                ->with('success', $result['message']);
+        } else {
+            return back()->with('error', $result['message']);
         }
-
-        // Check batch capacity
-        $batch = Batch::find($validated['batch_id']);
-        $enrolledCount = $batch->enrollments()
-            ->where('status', 'active')
-            ->count();
-
-        if ($batch->max_students && $enrolledCount >= $batch->max_students) {
-            return back()->with('error', 'Batch is at full capacity');
-        }
-
-        Enrollment::create([
-            'student_id' => $validated['student_id'],
-            'batch_id' => $validated['batch_id'],
-            'enrolled_at' => now()->toDateString(),
-            'status' => 'active',
-            'notes' => $validated['notes'] ?? null,
-        ]);
-
-        return redirect()->route('enrollments.index')
-            ->with('success', 'Student enrolled successfully');
     }
 
     /**
@@ -129,7 +112,7 @@ class EnrollmentController extends Controller
 
         $enrollment->update($validated);
 
-        return redirect()->route('enrollments.index')
+        return redirect()->route('admin.enrollments.index')
             ->with('success', 'Enrollment updated successfully');
     }
 
@@ -146,43 +129,47 @@ class EnrollmentController extends Controller
     }
 
     /**
-     * Bulk enroll students to a batch
+     * Show bulk enrollment form
      */
-    public function bulkEnroll(Request $request)
+    public function bulkEnrollForm()
     {
         $this->authorize('enrollments.create');
 
-        $validated = $request->validate([
-            'batch_id' => 'required|exists:batches,id',
-            'student_ids' => 'required|array',
-            'student_ids.*' => 'exists:students,id',
-        ]);
+        $students = Student::where('status', 'active')
+            ->orderBy('name')
+            ->get();
 
-        $batch = Batch::find($validated['batch_id']);
-        $enrolled = 0;
-        $skipped = 0;
+        $batches = Batch::where('status', 'active')
+            ->with('teacher')
+            ->orderBy('name')
+            ->get();
 
-        foreach ($validated['student_ids'] as $studentId) {
-            $existing = Enrollment::where('student_id', $studentId)
-                ->where('batch_id', $validated['batch_id'])
-                ->where('status', 'active')
-                ->first();
+        return view('enrollments.bulk-enroll', compact('students', 'batches'));
+    }
 
-            if ($existing) {
-                $skipped++;
-                continue;
-            }
+    /**
+     * Bulk enroll students to a batch
+     */
+    public function bulkEnroll(BulkEnrollmentRequest $request)
+    {
+        $validated = $request->validated();
 
-            Enrollment::create([
-                'student_id' => $studentId,
-                'batch_id' => $validated['batch_id'],
-                'enrolled_at' => now()->toDateString(),
-                'status' => 'active',
-            ]);
+        $batch = Batch::findOrFail($validated['batch_id']);
+        $students = Student::whereIn('id', $validated['student_ids'])->get();
 
-            $enrolled++;
+        $results = $this->enrollmentService->bulkEnrollStudents($students, $batch);
+
+        $message = "Enrolled {$results['successful']} students.";
+        if ($results['skipped'] > 0) {
+            $message .= " Skipped {$results['skipped']} (already enrolled).";
+        }
+        if ($results['capacity_exceeded'] > 0) {
+            $message .= " {$results['capacity_exceeded']} students couldn't be enrolled due to capacity limits.";
+        }
+        if ($results['failed'] > 0) {
+            $message .= " {$results['failed']} enrollments failed due to validation errors.";
         }
 
-        return back()->with('success', "Enrolled $enrolled students. Skipped $skipped (already enrolled).");
+        return back()->with('success', $message);
     }
 }

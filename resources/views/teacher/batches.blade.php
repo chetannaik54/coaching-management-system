@@ -43,14 +43,34 @@
                                     </div>
                                 </div>
 
-                                <div class="flex space-x-2">
+                                <div class="flex space-x-2 mb-4">
                                     <a href="{{ route('teacher.schedule') }}" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-center py-2 px-4 rounded-md text-sm font-medium transition-colors">
                                         View Schedule
                                     </a>
-                                    <a href="{{ route('teacher.assignments') }}" class="flex-1 bg-gray-600 hover:bg-gray-700 text-white text-center py-2 px-4 rounded-md text-sm font-medium transition-colors">
+                                    <a href="{{ route('teacher.assignments.index') }}" class="flex-1 bg-gray-600 hover:bg-gray-700 text-white text-center py-2 px-4 rounded-md text-sm font-medium transition-colors">
                                         Assignments
                                     </a>
                                 </div>
+
+                                <!-- Students List -->
+                                @if($batch->students->count() > 0)
+                                    <div class="border-t pt-4">
+                                        <h4 class="text-sm font-semibold text-gray-900 mb-3">Students</h4>
+                                        <div class="space-y-2 max-h-48 overflow-y-auto">
+                                            @foreach($batch->students as $student)
+                                                <div class="flex items-center justify-between p-2 bg-gray-50 rounded text-sm">
+                                                    <div>
+                                                        <p class="font-medium text-gray-900">{{ $student->user->name ?? $student->name }}</p>
+                                                        <p class="text-xs text-gray-600">{{ $student->user->email ?? 'N/A' }}</p>
+                                                    </div>
+                                                    <span class="px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">
+                                                        {{ $student->enrollment->status ?? 'Active' }}
+                                                    </span>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                @endif
                             </div>
                         </div>
                     @endforeach

@@ -8,7 +8,7 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'index'])
-    ->middleware(['auth', 'verified', 'branch.scope'])
+    ->middleware(['auth', 'verified', 'branch.scope', 'check.onboarding'])
     ->name('dashboard');
 
 Route::middleware(['auth', 'branch.scope'])->group(function () {
@@ -16,11 +16,38 @@ Route::middleware(['auth', 'branch.scope'])->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
     
+    // Enhanced profile routes
+    Route::get('/profile/fields', [ProfileController::class, 'getFields'])->name('profile.fields');
+    Route::get('/profile/emergency-contacts', [ProfileController::class, 'getEmergencyContacts'])->name('profile.emergency-contacts');
+    Route::post('/profile/emergency-contacts', [ProfileController::class, 'updateEmergencyContacts'])->name('profile.emergency-contacts.update');
+    
     // Notification routes
     Route::get('/notifications', [\App\Http\Controllers\NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/{id}/read', [\App\Http\Controllers\NotificationController::class, 'markAsRead'])->name('notifications.read');
     Route::post('/notifications/read-all', [\App\Http\Controllers\NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
     Route::get('/notifications/count', [\App\Http\Controllers\NotificationController::class, 'getUnreadCount'])->name('notifications.count');
+    
+    // Calendar routes
+    Route::prefix('calendar')->name('calendar.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\CalendarController::class, 'index'])->name('index');
+        Route::get('/create', [\App\Http\Controllers\CalendarController::class, 'create'])->name('create');
+        Route::post('/', [\App\Http\Controllers\CalendarController::class, 'store'])->name('store');
+        Route::get('/event/{id}', [\App\Http\Controllers\CalendarController::class, 'show'])->name('event');
+        Route::get('/event/{id}/edit', [\App\Http\Controllers\CalendarController::class, 'edit'])->name('edit');
+        Route::put('/event/{id}', [\App\Http\Controllers\CalendarController::class, 'update'])->name('update');
+        Route::delete('/event/{id}', [\App\Http\Controllers\CalendarController::class, 'destroy'])->name('destroy');
+        Route::get('/api/events', [\App\Http\Controllers\CalendarController::class, 'getEvents'])->name('api.events');
+    });
+    
+    // Schedule routes
+    Route::prefix('schedule')->name('schedule.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\ScheduleController::class, 'index'])->name('index');
+        Route::get('/table', [\App\Http\Controllers\ScheduleController::class, 'table'])->name('table');
+        Route::get('/current-class', [\App\Http\Controllers\ScheduleController::class, 'currentClass'])->name('current-class');
+        Route::get('/batch/{batch}', [\App\Http\Controllers\ScheduleController::class, 'batch'])->name('batch');
+        Route::get('/api', [\App\Http\Controllers\ScheduleController::class, 'api'])->name('api');
+        Route::get('/conflicts', [\App\Http\Controllers\ScheduleController::class, 'conflicts'])->name('conflicts');
+    });
     
     // Test notification route (only in debug mode)
     if (config('app.debug')) {
@@ -56,15 +83,61 @@ Route::middleware(['auth', 'branch.scope'])->group(function () {
 
     // Batch management routes
     Route::resource('batches', \App\Http\Controllers\BatchController::class);
+    Route::post('batches/check-conflicts', [\App\Http\Controllers\BatchController::class, 'checkConflicts'])->name('batches.check-conflicts');
 
     // Fee management routes
     Route::resource('fees', \App\Http\Controllers\FeeController::class);
+    
+    // Fee assignment routes
+    Route::prefix('fees')->name('fees.')->group(function () {
+        Route::get('assignments', [\App\Http\Controllers\FeeAssignmentController::class, 'index'])->name('assignments.index');
+        Route::get('{fee}/assign', [\App\Http\Controllers\FeeAssignmentController::class, 'create'])->name('assignments.create');
+        Route::post('{fee}/assign', [\App\Http\Controllers\FeeAssignmentController::class, 'store'])->name('assignments.store');
+        Route::get('{fee}/assignments', [\App\Http\Controllers\FeeAssignmentController::class, 'show'])->name('assignments.show');
+        Route::delete('{fee}/assignments/{student}', [\App\Http\Controllers\FeeAssignmentController::class, 'destroy'])->name('assignments.destroy');
+        Route::post('bulk-assign', [\App\Http\Controllers\FeeAssignmentController::class, 'bulkAssignToNewEnrollments'])->name('assignments.bulk-assign');
+        Route::post('students/{student}/auto-assign', [\App\Http\Controllers\FeeAssignmentController::class, 'autoAssign'])->name('assignments.auto-assign');
+        
+        // Fee reporting routes
+        Route::prefix('reports')->name('reports.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\FeeReportController::class, 'index'])->name('index');
+            Route::get('collection', [\App\Http\Controllers\FeeReportController::class, 'collectionReport'])->name('collection');
+            Route::get('outstanding', [\App\Http\Controllers\FeeReportController::class, 'outstandingDues'])->name('outstanding');
+            Route::get('analytics', [\App\Http\Controllers\FeeReportController::class, 'analytics'])->name('analytics');
+            Route::get('reminders', [\App\Http\Controllers\FeeReportController::class, 'generateReminders'])->name('reminders');
+            Route::post('update-statuses', [\App\Http\Controllers\FeeReportController::class, 'updateStatuses'])->name('update-statuses');
+        });
+    });
+    
+    // Payment recording routes
+    Route::prefix('payments')->name('payments.')->group(function () {
+        Route::get('record', [\App\Http\Controllers\PaymentRecordController::class, 'index'])->name('record.index');
+        Route::get('record/search', [\App\Http\Controllers\PaymentRecordController::class, 'search'])->name('record.search');
+        Route::get('record/bulk', [\App\Http\Controllers\PaymentRecordController::class, 'bulkCreate'])->name('record.bulk-create');
+        Route::post('record/bulk', [\App\Http\Controllers\PaymentRecordController::class, 'bulkStore'])->name('record.bulk-store');
+        Route::get('record/{feeRecord}', [\App\Http\Controllers\PaymentRecordController::class, 'create'])->name('record.create');
+        Route::post('record/{feeRecord}', [\App\Http\Controllers\PaymentRecordController::class, 'store'])->name('record.store');
+        Route::get('view/{feeRecord}', [\App\Http\Controllers\PaymentRecordController::class, 'show'])->name('record.show');
+        Route::get('receipt/{feeRecord}', [\App\Http\Controllers\PaymentRecordController::class, 'downloadReceipt'])->name('record.receipt');
+        Route::post('receipt/{feeRecord}/update', [\App\Http\Controllers\PaymentRecordController::class, 'updateReceipt'])->name('record.receipt.update');
+        Route::delete('receipt/{feeRecord}', [\App\Http\Controllers\PaymentRecordController::class, 'deleteReceipt'])->name('record.receipt.delete');
+    });
 
     // Assignment management routes
     Route::resource('assignments', \App\Http\Controllers\AssignmentController::class);
 
     // Test management routes
     Route::resource('tests', \App\Http\Controllers\TestController::class);
+
+    // Test Results management routes
+    Route::prefix('test-results')->name('test-results.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\TestResultController::class, 'index'])->name('index');
+        Route::get('/test/{test}', [\App\Http\Controllers\TestResultController::class, 'show'])->name('show');
+        Route::get('/test/{test}/attempt/{attempt}', [\App\Http\Controllers\TestResultController::class, 'showStudentResult'])->name('student-result');
+        Route::patch('/test/{test}/toggle-visibility', [\App\Http\Controllers\TestResultController::class, 'toggleVisibility'])->name('toggle-visibility');
+        Route::post('/bulk-publish', [\App\Http\Controllers\TestResultController::class, 'bulkPublish'])->name('bulk-publish');
+        Route::get('/export', [\App\Http\Controllers\TestResultController::class, 'export'])->name('export');
+    });
 
     // Announcement management routes
     Route::resource('announcements', \App\Http\Controllers\AnnouncementController::class);
@@ -74,9 +147,27 @@ Route::middleware(['auth', 'branch.scope'])->group(function () {
 
     // Lead management routes
     Route::resource('leads', \App\Http\Controllers\LeadController::class);
+    Route::get('leads/{lead}/convert', [\App\Http\Controllers\LeadController::class, 'showConvertForm'])->name('leads.convert-form');
     Route::post('leads/{lead}/convert-to-student', [\App\Http\Controllers\LeadController::class, 'convertToStudent'])->name('leads.convert-to-student');
     Route::post('leads/{lead}/mark-as-lost', [\App\Http\Controllers\LeadController::class, 'markAsLost'])->name('leads.mark-as-lost');
     Route::get('leads/pending/follow-up', [\App\Http\Controllers\LeadController::class, 'pendingFollowUp'])->name('leads.pending-followup');
+    
+    // Lead analytics routes
+    Route::prefix('leads/analytics')->name('leads.analytics.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\LeadAnalyticsController::class, 'index'])->name('index');
+        Route::get('/data', [\App\Http\Controllers\LeadAnalyticsController::class, 'data'])->name('data');
+        Route::get('/conversion-tracking', [\App\Http\Controllers\LeadAnalyticsController::class, 'conversionTracking'])->name('conversion-tracking');
+        Route::get('/source-analysis', [\App\Http\Controllers\LeadAnalyticsController::class, 'sourceAnalysis'])->name('source-analysis');
+        Route::get('/pipeline-forecast', [\App\Http\Controllers\LeadAnalyticsController::class, 'pipelineForecast'])->name('pipeline-forecast');
+        Route::get('/export', [\App\Http\Controllers\LeadAnalyticsController::class, 'export'])->name('export');
+    });
+
+    // Study Material management routes
+    Route::resource('study-materials', \App\Http\Controllers\StudyMaterialController::class);
+    Route::get('study-materials/{material}/download', [\App\Http\Controllers\StudyMaterialController::class, 'download'])->name('study-materials.download');
+    Route::get('study-materials/{material}/view', [\App\Http\Controllers\StudyMaterialController::class, 'view'])->name('study-materials.view');
+    Route::get('study-materials/{material}/versions', [\App\Http\Controllers\StudyMaterialController::class, 'versions'])->name('study-materials.versions');
+    Route::post('study-materials/{material}/restore/{version}', [\App\Http\Controllers\StudyMaterialController::class, 'restore'])->name('study-materials.restore');
 
     // User management routes
     Route::resource('users', \App\Http\Controllers\UserController::class);
@@ -154,8 +245,8 @@ Route::middleware(['auth', 'branch.scope'])->group(function () {
         Route::get('/dashboard', [\App\Http\Controllers\Teacher\TeacherDashboardController::class, 'index'])->name('dashboard');
         Route::get('/batches', [\App\Http\Controllers\Teacher\TeacherPortalController::class, 'batches'])->name('batches');
         Route::get('/schedule', [\App\Http\Controllers\Teacher\TeacherPortalController::class, 'schedule'])->name('schedule');
-        Route::get('/assignments', [\App\Http\Controllers\Teacher\TeacherPortalController::class, 'assignments'])->name('assignments');
-        Route::get('/tests', [\App\Http\Controllers\Teacher\TeacherPortalController::class, 'tests'])->name('tests');
+        // Route::get('/assignments', [\App\Http\Controllers\Teacher\TeacherPortalController::class, 'assignments'])->name('assignments'); // Removed - conflicts with assignment grading routes
+        // Route::get('/tests', [\App\Http\Controllers\Teacher\TeacherPortalController::class, 'tests'])->name('tests'); // Removed - conflicts with test management routes
         Route::get('/study-materials', [\App\Http\Controllers\Teacher\TeacherPortalController::class, 'studyMaterials'])->name('study-materials');
         Route::get('/lesson-planner', [\App\Http\Controllers\Teacher\TeacherPortalController::class, 'lessonPlanner'])->name('lesson-planner');
         Route::get('/syllabus-tracking', [\App\Http\Controllers\Teacher\TeacherPortalController::class, 'syllabusTracking'])->name('syllabus-tracking');
@@ -270,6 +361,7 @@ Route::middleware(['auth', 'branch.scope'])->group(function () {
 
         // Enrollment Management
         Route::resource('enrollments', \App\Http\Controllers\EnrollmentController::class);
+        Route::get('enrollments/bulk-enroll-form', [\App\Http\Controllers\EnrollmentController::class, 'bulkEnrollForm'])->name('enrollments.bulk-enroll-form');
         Route::post('enrollments/bulk-enroll', [\App\Http\Controllers\EnrollmentController::class, 'bulkEnroll'])->name('enrollments.bulk-enroll');
 
         // Batch Assignment
@@ -278,10 +370,14 @@ Route::middleware(['auth', 'branch.scope'])->group(function () {
 
         // Attendance Management
         Route::prefix('attendance')->name('attendance.')->group(function () {
-            Route::get('/student', [\App\Http\Controllers\Admin\AdminPortalController::class, 'studentAttendance'])->name('student');
+            Route::get('/', [\App\Http\Controllers\Admin\AttendanceController::class, 'index'])->name('index');
+            Route::get('/student', [\App\Http\Controllers\Admin\AttendanceController::class, 'studentAttendance'])->name('student');
             Route::get('/teacher', [\App\Http\Controllers\Admin\AdminPortalController::class, 'teacherAttendance'])->name('teacher');
-            Route::get('/reports', [\App\Http\Controllers\Admin\AdminPortalController::class, 'attendanceReports'])->name('reports');
-            Route::get('/corrections', [\App\Http\Controllers\Admin\AdminPortalController::class, 'attendanceCorrections'])->name('corrections');
+            Route::get('/reports', [\App\Http\Controllers\Admin\AttendanceController::class, 'reports'])->name('reports');
+            Route::get('/corrections', [\App\Http\Controllers\Admin\AttendanceController::class, 'corrections'])->name('corrections');
+            Route::post('/corrections', [\App\Http\Controllers\Admin\AttendanceController::class, 'updateCorrections'])->name('corrections.update');
+            Route::get('/student/{student}/details', [\App\Http\Controllers\Admin\AttendanceController::class, 'studentDetails'])->name('student-details');
+            Route::get('/export', [\App\Http\Controllers\Admin\AttendanceController::class, 'exportReport'])->name('export');
         });
 
         // Assignments & Tests
@@ -313,6 +409,21 @@ Route::middleware(['auth', 'branch.scope'])->group(function () {
             Route::get('/notification-templates', [\App\Http\Controllers\Admin\AdminPortalController::class, 'notificationTemplates'])->name('notification-templates');
         });
 
+        // Messages (Admin only)
+        Route::resource('messages', \App\Http\Controllers\MessageController::class);
+        Route::post('/messages/{message}/send', [\App\Http\Controllers\MessageController::class, 'send'])->name('messages.send');
+        Route::post('/messages/{message}/retry', [\App\Http\Controllers\MessageController::class, 'retry'])->name('messages.retry');
+        Route::post('/messages/recipients', [\App\Http\Controllers\MessageController::class, 'getRecipients'])->name('messages.recipients');
+        Route::get('/messages/{message}/tracking', [\App\Http\Controllers\MessageController::class, 'tracking'])->name('messages.tracking');
+
+        // Notification Settings
+        Route::prefix('notification-settings')->name('notification-settings.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\NotificationSettingsController::class, 'index'])->name('index');
+            Route::post('/test', [\App\Http\Controllers\NotificationSettingsController::class, 'testConnection'])->name('test');
+            Route::post('/send-test', [\App\Http\Controllers\NotificationSettingsController::class, 'sendTestMessage'])->name('send-test');
+            Route::get('/stats', [\App\Http\Controllers\NotificationSettingsController::class, 'getDeliveryStats'])->name('stats');
+        });
+
         // Reports & Analytics
         Route::prefix('reports')->name('reports.')->group(function () {
             Route::get('/attendance', [\App\Http\Controllers\Admin\AdminPortalController::class, 'reportAttendance'])->name('attendance');
@@ -337,15 +448,126 @@ Route::middleware(['auth', 'branch.scope'])->group(function () {
             Route::get('/helpdesk', [\App\Http\Controllers\Admin\AdminPortalController::class, 'helpdesk'])->name('helpdesk');
         });
 
+        // Excel Import Routes
+        Route::prefix('imports')->name('imports.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\ExcelImportController::class, 'index'])->name('index');
+            Route::post('/preview', [\App\Http\Controllers\ExcelImportController::class, 'preview'])->name('preview');
+            Route::post('/students', [\App\Http\Controllers\ExcelImportController::class, 'importStudents'])->name('students');
+            Route::post('/batches', [\App\Http\Controllers\ExcelImportController::class, 'importBatches'])->name('batches');
+            Route::post('/fees', [\App\Http\Controllers\ExcelImportController::class, 'importFees'])->name('fees');
+            Route::get('/sample', [\App\Http\Controllers\ExcelImportController::class, 'downloadSample'])->name('sample');
+            Route::get('/headers', [\App\Http\Controllers\ExcelImportController::class, 'getHeaders'])->name('headers');
+            Route::post('/cleanup', [\App\Http\Controllers\ExcelImportController::class, 'cleanup'])->name('cleanup');
+        });
+
         Route::prefix('audit')->name('audit.')->group(function () {
             Route::get('/logs', [\App\Http\Controllers\Admin\AdminPortalController::class, 'auditLogs'])->name('logs');
         });
     });
 
+    // Onboarding Routes (accessible to admin/owner)
+    Route::middleware(['auth', 'branch.scope', 'role:admin|owner'])->prefix('onboarding')->name('onboarding.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\OnboardingController::class, 'index'])->name('index');
+        Route::get('/step1', [\App\Http\Controllers\OnboardingController::class, 'step1'])->name('step1');
+        Route::post('/step1', [\App\Http\Controllers\OnboardingController::class, 'processStep1'])->name('process-step1');
+        Route::get('/step2', [\App\Http\Controllers\OnboardingController::class, 'step2'])->name('step2');
+        Route::post('/step2', [\App\Http\Controllers\OnboardingController::class, 'processStep2'])->name('process-step2');
+        Route::get('/step3', [\App\Http\Controllers\OnboardingController::class, 'step3'])->name('step3');
+        Route::post('/step3', [\App\Http\Controllers\OnboardingController::class, 'processStep3'])->name('process-step3');
+        Route::get('/step4', [\App\Http\Controllers\OnboardingController::class, 'step4'])->name('step4');
+        Route::post('/complete', [\App\Http\Controllers\OnboardingController::class, 'complete'])->name('complete');
+        Route::get('/skip', [\App\Http\Controllers\OnboardingController::class, 'skip'])->name('skip');
+    });
+
+    // Message History Routes (accessible to all authenticated users)
+    Route::middleware(['auth', 'branch.scope'])->group(function () {
+        Route::get('/messages-history', [\App\Http\Controllers\MessageController::class, 'history'])->name('messages.history');
+        Route::post('/messages/{message}/mark-read', [\App\Http\Controllers\MessageController::class, 'markAsRead'])->name('messages.mark-read');
+    });
+
     // Owner Portal Routes (only for owner)
     Route::middleware('role:owner')->prefix('owner')->name('owner.')->group(function () {
-        // Dashboard
-        Route::get('/', [\App\Http\Controllers\Owner\OwnerPortalController::class, 'dashboard'])->name('dashboard');
+        // Dashboard - Health-focused
+        Route::get('/', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'dashboard'])->name('dashboard');
+        
+        // REVENUE & FINANCE - Money clarity, not accounting noise
+        Route::prefix('revenue')->name('revenue.')->group(function () {
+            Route::get('/fee-overview', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'feeOverview'])->name('fee-overview');
+            Route::get('/forecast', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'revenueForecast'])->name('forecast');
+            Route::get('/defaulters', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'feeDefaulters'])->name('defaulters');
+            Route::get('/discounts-waivers', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'discountsWaivers'])->name('discounts-waivers');
+            Route::get('/payment-modes', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'paymentModesSplit'])->name('payment-modes');
+        });
+        
+        // STUDENTS - Visibility + churn prevention
+        Route::prefix('students')->name('students.')->group(function () {
+            Route::get('/all-students', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'allStudents'])->name('all-students');
+            Route::get('/churn-risk', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'churnRiskList'])->name('churn-risk');
+            Route::get('/attendance-trends', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'attendanceTrends'])->name('attendance-trends');
+            Route::get('/academic-progress', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'academicProgress'])->name('academic-progress');
+            Route::get('/{student}/timeline', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'studentTimeline'])->name('timeline');
+        });
+        
+        // BATCHES & OPERATIONS - Capacity + utilization control
+        Route::prefix('batches')->name('batches.')->group(function () {
+            Route::get('/batch-health', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'batchHealth'])->name('batch-health');
+            Route::get('/capacity', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'batchCapacity'])->name('capacity');
+            Route::get('/timetable', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'timetable'])->name('timetable');
+            Route::get('/comparison', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'batchComparison'])->name('comparison');
+        });
+        
+        // TEACHERS - Reduce dependency risk
+        Route::prefix('teachers')->name('teachers.')->group(function () {
+            Route::get('/overview', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'teacherOverview'])->name('overview');
+            Route::get('/dependency', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'teacherDependency'])->name('dependency');
+            Route::get('/effectiveness', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'teacherEffectiveness'])->name('effectiveness');
+            Route::get('/risk-alerts', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'teacherRiskAlerts'])->name('risk-alerts');
+            Route::get('/content-coverage', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'contentCoverage'])->name('content-coverage');
+        });
+        
+        // ENQUIRIES & ADMISSIONS - Growth visibility
+        Route::prefix('enquiries')->name('enquiries.')->group(function () {
+            Route::get('/leads-inbox', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'leadsInbox'])->name('leads-inbox');
+            Route::get('/conversion-funnel', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'conversionFunnel'])->name('conversion-funnel');
+            Route::get('/counsellor-performance', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'counsellorPerformance'])->name('counsellor-performance');
+            Route::get('/source-roi', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'sourceROI'])->name('source-roi');
+        });
+        
+        // COMMUNICATION - Controlled, logged communication
+        Route::prefix('communication')->name('communication.')->group(function () {
+            Route::get('/broadcasts', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'broadcasts'])->name('broadcasts');
+            Route::get('/automated-messages', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'automatedMessages'])->name('automated-messages');
+            Route::get('/parent-communication-log', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'parentCommunicationLog'])->name('parent-communication-log');
+            Route::get('/escalations', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'escalations'])->name('escalations');
+        });
+        
+        // REPORTS & ANALYTICS - Monthly/quarterly review
+        Route::prefix('reports')->name('reports.')->group(function () {
+            Route::get('/monthly-business', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'monthlyBusinessReport'])->name('monthly-business');
+            Route::get('/batch-performance', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'batchPerformanceReport'])->name('batch-performance');
+            Route::get('/teacher-performance', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'teacherPerformanceReport'])->name('teacher-performance');
+            Route::get('/student-progress', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'studentProgressReport'])->name('student-progress');
+            Route::get('/custom-exports', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'customExports'])->name('custom-exports');
+        });
+        
+        // SETTINGS & CONTROL - Ownership & governance
+        Route::prefix('settings')->name('settings.')->group(function () {
+            Route::get('/institute-settings', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'instituteSettings'])->name('institute-settings');
+            Route::get('/roles-permissions', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'rolesPermissions'])->name('roles-permissions');
+            Route::get('/automation-rules', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'automationRules'])->name('automation-rules');
+            Route::get('/integrations', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'integrations'])->name('integrations');
+        });
+        
+        // AUDIT & HISTORY - Trust & accountability
+        Route::prefix('audit')->name('audit.')->group(function () {
+            Route::get('/activity-log', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'activityLog'])->name('activity-log');
+            Route::get('/fee-edits-history', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'feeEditsHistory'])->name('fee-edits-history');
+            Route::get('/discount-approval-trail', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'discountApprovalTrail'])->name('discount-approval-trail');
+            Route::get('/data-changes-log', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'dataChangesLog'])->name('data-changes-log');
+        });
+
+        // Legacy Dashboard (keep for backward compatibility)
+        Route::get('/legacy-dashboard', [\App\Http\Controllers\Owner\OwnerPortalController::class, 'dashboard'])->name('legacy-dashboard');
 
         // Business Overview
         Route::prefix('business')->name('business.')->group(function () {
@@ -384,6 +606,17 @@ Route::middleware(['auth', 'branch.scope'])->group(function () {
             Route::get('/pending-dues', [\App\Http\Controllers\Owner\OwnerPortalController::class, 'pendingDues'])->name('pending-dues');
             Route::get('/discount-approvals', [\App\Http\Controllers\Owner\OwnerPortalController::class, 'discountApprovals'])->name('discount-approvals');
             Route::get('/refund-approvals', [\App\Http\Controllers\Owner\OwnerPortalController::class, 'refundApprovals'])->name('refund-approvals');
+        });
+
+        // Attendance Management
+        Route::prefix('attendance')->name('attendance.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Owner\AttendanceController::class, 'index'])->name('index');
+            Route::get('/reports', [\App\Http\Controllers\Owner\AttendanceController::class, 'reports'])->name('reports');
+            Route::get('/branch-analytics', [\App\Http\Controllers\Owner\AttendanceController::class, 'branchAnalytics'])->name('branch-analytics');
+            Route::get('/teacher-performance', [\App\Http\Controllers\Owner\AttendanceController::class, 'teacherPerformance'])->name('teacher-performance');
+            Route::get('/thresholds', [\App\Http\Controllers\Owner\AttendanceController::class, 'thresholds'])->name('thresholds');
+            Route::post('/thresholds', [\App\Http\Controllers\Owner\AttendanceController::class, 'updateThresholds'])->name('thresholds.update');
+            Route::get('/export', [\App\Http\Controllers\Owner\AttendanceController::class, 'exportReport'])->name('export');
         });
 
         // Teacher Performance
@@ -436,5 +669,3 @@ Route::middleware(['auth', 'branch.scope'])->group(function () {
         });
     });
 });
-
-require __DIR__.'/auth.php';

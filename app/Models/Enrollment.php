@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Events\StudentEnrolled;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -23,6 +24,15 @@ class Enrollment extends Model
         'completed_at' => 'date',
         'status' => 'string',
     ];
+
+    protected static function booted()
+    {
+        static::created(function ($enrollment) {
+            if ($enrollment->status === 'active') {
+                event(new StudentEnrolled($enrollment->student, $enrollment->batch, $enrollment));
+            }
+        });
+    }
 
     // Relationships
     public function student()

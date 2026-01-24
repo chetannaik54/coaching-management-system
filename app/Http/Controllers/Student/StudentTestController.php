@@ -5,44 +5,66 @@ namespace App\Http\Controllers\Student;
 use App\Http\Controllers\Controller;
 use App\Models\Test;
 use App\Models\TestAttempt;
+use App\Models\Student;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class StudentTestController extends Controller
 {
+    private function getStudent()
+    {
+        return Auth::user()->student;
+    }
+
     public function index()
     {
-        $student = Auth::user()->student;
+        $student = $this->getStudent();
         
         if (!$student) {
             return redirect()->route('dashboard')->with('error', 'Student profile not found.');
         }
 
-        // Get tests for student's batch
-        $upcomingTests = Test::with(['batch', 'attempts' => function($query) use ($student) {
+        // Get batch IDs for the student
+        $batchIds = $student->batches()
+            ->wherePivot('status', 'active')
+            ->pluck('batches.id');
+
+        if ($batchIds->isEmpty()) {
+            return view('student.tests', [
+                'student' => $student,
+                'upcomingTests' => collect(),
+                'activeTests' => collect(),
+                'completedTests' => collect()
+            ]);
+        }
+
+        // Get upcoming tests
+        $upcomingTests = Test::with(['batch', 'teacher', 'attempts' => function($query) use ($student) {
                 $query->where('student_id', $student->id);
             }])
-            ->where('batch_id', $student->batch_id)
+            ->whereIn('batch_id', $batchIds)
             ->where('status', 'published')
             ->where('start_time', '>', now())
             ->orderBy('start_time')
             ->get();
 
-        $activeTests = Test::with(['batch', 'attempts' => function($query) use ($student) {
+        // Get active tests (can be taken now)
+        $activeTests = Test::with(['batch', 'teacher', 'attempts' => function($query) use ($student) {
                 $query->where('student_id', $student->id);
             }])
-            ->where('batch_id', $student->batch_id)
+            ->whereIn('batch_id', $batchIds)
             ->where('status', 'published')
             ->where('start_time', '<=', now())
             ->where('end_time', '>=', now())
             ->orderBy('end_time')
             ->get();
 
-        $completedTests = Test::with(['batch', 'attempts' => function($query) use ($student) {
+        // Get completed tests
+        $completedTests = Test::with(['batch', 'teacher', 'attempts' => function($query) use ($student) {
                 $query->where('student_id', $student->id);
             }])
-            ->where('batch_id', $student->batch_id)
+            ->whereIn('batch_id', $batchIds)
             ->where('status', 'published')
             ->where('end_time', '<', now())
             ->orderBy('end_time', 'desc')
@@ -53,11 +75,14 @@ class StudentTestController extends Controller
 
     public function show(Test $test)
     {
-        $student = Auth::user()->student;
+        $student = $this->getStudent();
         
-        if (!$student || $test->batch_id !== $student->batch_id) {
-            abort(403, 'Unauthorized access to this test.');
+        if (!$student) {
+            return redirect()->route('dashboard')->with('error', 'Student profile not found.');
         }
+
+        // Use policy to check access
+        $this->authorize('viewOwnResults', $test);
 
         $attempt = $test->getAttemptForStudent($student->id);
         $canAttempt = $test->canStudentAttempt($student->id);
@@ -68,11 +93,14 @@ class StudentTestController extends Controller
 
     public function start(Test $test)
     {
-        $student = Auth::user()->student;
+        $student = $this->getStudent();
         
-        if (!$student || $test->batch_id !== $student->batch_id) {
-            abort(403, 'Unauthorized access to this test.');
+        if (!$student) {
+            return redirect()->route('dashboard')->with('error', 'Student profile not found.');
         }
+
+        // Use policy to check access
+        $this->authorize('viewOwnResults', $test);
 
         if (!$test->isActive()) {
             return back()->withErrors(['error' => 'Test is not currently active.']);
@@ -108,7 +136,7 @@ class StudentTestController extends Controller
 
     public function take(Test $test, TestAttempt $attempt)
     {
-        $student = Auth::user()->student;
+        $student = $this->getStudent();
         
         if (!$student || $attempt->student_id !== $student->id || $attempt->test_id !== $test->id) {
             abort(403, 'Unauthorized access to this test attempt.');
@@ -135,7 +163,7 @@ class StudentTestController extends Controller
 
     public function saveAnswer(Request $request, Test $test, TestAttempt $attempt)
     {
-        $student = Auth::user()->student;
+        $student = $this->getStudent();
         
         if (!$student || $attempt->student_id !== $student->id) {
             return response()->json(['error' => 'Unauthorized'], 403);
@@ -160,7 +188,7 @@ class StudentTestController extends Controller
 
     public function submit(Request $request, Test $test, TestAttempt $attempt)
     {
-        $student = Auth::user()->student;
+        $student = $this->getStudent();
         
         if (!$student || $attempt->student_id !== $student->id) {
             abort(403, 'Unauthorized access to this test attempt.');
@@ -198,11 +226,14 @@ class StudentTestController extends Controller
 
     public function result(Test $test, TestAttempt $attempt)
     {
-        $student = Auth::user()->student;
+        $student = $this->getStudent();
         
         if (!$student || $attempt->student_id !== $student->id) {
             abort(403, 'Unauthorized access to this test result.');
         }
+
+        // Use policy to check access
+        $this->authorize('viewOwnResults', $test);
 
         if (!$attempt->isCompleted()) {
             return redirect()->route('student.tests.take', [$test, $attempt]);
@@ -221,7 +252,7 @@ class StudentTestController extends Controller
 
     public function review(Test $test, TestAttempt $attempt)
     {
-        $student = Auth::user()->student;
+        $student = $this->getStudent();
         
         if (!$student || $attempt->student_id !== $student->id) {
             abort(403, 'Unauthorized access to this test review.');

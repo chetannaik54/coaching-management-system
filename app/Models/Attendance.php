@@ -2,12 +2,17 @@
 
 namespace App\Models;
 
+use App\Events\AttendanceMarked;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Attendance extends Model
 {
     use HasFactory;
+
+    protected $attributes = [
+        'status' => 'present',
+    ];
 
     protected $fillable = [
         'student_id',
@@ -23,6 +28,11 @@ class Attendance extends Model
         'date' => 'date',
         'marked_at' => 'datetime:H:i',
         'status' => 'string',
+    ];
+
+    protected $dispatchesEvents = [
+        'created' => AttendanceMarked::class,
+        'updated' => AttendanceMarked::class,
     ];
 
     // Relationships

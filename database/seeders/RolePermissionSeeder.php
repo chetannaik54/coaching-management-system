@@ -50,6 +50,7 @@ class RolePermissionSeeder extends Seeder
             'fees.create',
             'fees.edit',
             'fees.delete',
+            'fees.assign',
             'fee-records.view',
             'fee-records.create',
             'fee-records.edit',
@@ -159,7 +160,7 @@ class RolePermissionSeeder extends Seeder
             'attendance.view', 'attendance.mark', 'attendance.edit',
             
             // Fee management
-            'fees.view', 'fees.create', 'fees.edit', 'fees.delete',
+            'fees.view', 'fees.create', 'fees.edit', 'fees.delete', 'fees.assign',
             'fee-records.view', 'fee-records.create', 'fee-records.edit', 'fee-records.delete',
             'payments.record', 'payments.view',
             

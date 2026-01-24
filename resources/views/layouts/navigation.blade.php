@@ -23,6 +23,14 @@
                         {{ __('Dashboard') }}
                     </x-nav-link>
 
+                    <!-- Calendar -->
+                    <x-nav-link :href="route('calendar.index')" :active="request()->routeIs('calendar.*')">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                        {{ __('Calendar') }}
+                    </x-nav-link>
+
                     <!-- Students -->
                     @can('students.view')
                         <x-nav-link :href="route('students.index')" :active="request()->routeIs('students.*')">
@@ -40,16 +48,6 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
                             </svg>
                             {{ __('My Classes') }}
-                        </x-nav-link>
-                    @endif
-
-                    <!-- Schedule (Student only) -->
-                    @if(auth()->user()->hasRole('student'))
-                        <x-nav-link :href="route('student.schedule')" :active="request()->routeIs('student.schedule')">
-                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3a2 2 0 012-2h4a2 2 0 012 2v4m-6 4v10a2 2 0 002 2h4a2 2 0 002-2V11m-6 0h6m-6 0l-1.5-1.5m7.5 1.5L16.5 9.5"></path>
-                            </svg>
-                            {{ __('Schedule') }}
                         </x-nav-link>
                     @endif
 
@@ -91,46 +89,6 @@
                             </svg>
                             {{ __('Certificates') }}
                         </x-nav-link>
-
-                        <!-- Leaderboard (Student only) -->
-                        <x-nav-link :href="route('student.leaderboard')" :active="request()->routeIs('student.leaderboard')">
-                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
-                            </svg>
-                            {{ __('Leaderboard') }}
-                        </x-nav-link>
-
-                        <!-- Support (Student only) -->
-                        <x-nav-link :href="route('student.support.index')" :active="request()->routeIs('student.support*')">
-                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z"></path>
-                            </svg>
-                            {{ __('Support') }}
-                        </x-nav-link>
-
-                        <!-- Analytics (Student only) -->
-                        <x-nav-link :href="route('student.analytics.index')" :active="request()->routeIs('student.analytics*')">
-                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
-                            </svg>
-                            {{ __('Analytics') }}
-                        </x-nav-link>
-
-                        <!-- Payments (Student only) -->
-                        <x-nav-link :href="route('student.payments.index')" :active="request()->routeIs('student.payments*')">
-                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
-                            </svg>
-                            {{ __('Payments') }}
-                        </x-nav-link>
-
-                        <!-- Referral & Offers (Student only) -->
-                        <x-nav-link :href="route('student.referral')" :active="request()->routeIs('student.referral')">
-                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                            </svg>
-                            {{ __('Referral & Offers') }}
-                        </x-nav-link>
                     @endif
 
                     <!-- Teacher Menu Items -->
@@ -149,7 +107,7 @@
                             {{ __('Schedule') }}
                         </x-nav-link>
 
-                        <x-nav-link :href="route('teacher.assignments')" :active="request()->routeIs('teacher.assignments')">
+                        <x-nav-link :href="route('teacher.assignments.index')" :active="request()->routeIs('teacher.assignments*')">
                             <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path>
                             </svg>
@@ -189,20 +147,6 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
                             </svg>
                             {{ __('Leave Request') }}
-                        </x-nav-link>
-
-                        <x-nav-link :href="route('teacher.analytics.index')" :active="request()->routeIs('teacher.analytics.*')">
-                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
-                            </svg>
-                            {{ __('Analytics') }}
-                        </x-nav-link>
-
-                        <x-nav-link :href="route('teacher.question-bank.index')" :active="request()->routeIs('teacher.question-bank.*')">
-                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                            </svg>
-                            {{ __('Question Bank') }}
                         </x-nav-link>
                     @endif
 
@@ -248,6 +192,13 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
                             </svg>
                             {{ __('Reports') }}
+                        </x-nav-link>
+
+                        <x-nav-link :href="route('admin.imports.index')" :active="request()->routeIs('admin.imports.*')">
+                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"></path>
+                            </svg>
+                            {{ __('Excel Import') }}
                         </x-nav-link>
 
                         <x-nav-link :href="route('admin.settings.institute-profile')" :active="request()->routeIs('admin.settings.*')">
@@ -542,7 +493,41 @@
                             {{ __('Profile') }}
                         </x-dropdown-link>
 
+                        <!-- Student Profile Menu Items -->
+                        @if(auth()->user()->hasRole('student'))
+                            <div class="border-t border-gray-100"></div>
+                            
+                            <x-dropdown-link :href="route('student.support.index')">
+                                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                                </svg>
+                                {{ __('Support') }}
+                            </x-dropdown-link>
+
+                            <x-dropdown-link :href="route('student.analytics.index')">
+                                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                                </svg>
+                                {{ __('Analytics') }}
+                            </x-dropdown-link>
+
+                            <x-dropdown-link :href="route('student.payments.index')">
+                                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
+                                </svg>
+                                {{ __('Payments') }}
+                            </x-dropdown-link>
+
+                            <x-dropdown-link :href="route('student.referral')">
+                                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                                {{ __('Referral & Offers') }}
+                            </x-dropdown-link>
+                        @endif
+
                         @if(auth()->user()->hasRole('owner') && Route::has('settings.index'))
+                            <div class="border-t border-gray-100"></div>
                             <x-dropdown-link :href="route('settings.index')">
                                 <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
@@ -553,6 +538,7 @@
                         @endif
 
                         <!-- Authentication -->
+                        <div class="border-t border-gray-100"></div>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <x-dropdown-link :href="route('logout')"
@@ -598,33 +584,17 @@
                 <x-responsive-nav-link :href="route('student.classes')" :active="request()->routeIs('student.classes')">
                     {{ __('My Classes') }}
                 </x-responsive-nav-link>
-                <x-responsive-nav-link :href="route('student.schedule')" :active="request()->routeIs('student.schedule')">
-                    {{ __('Schedule') }}
-                </x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('student.assignments')" :active="request()->routeIs('student.assignments')">
                     {{ __('Assignments') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('student.tests.index')" :active="request()->routeIs('student.tests.*')">
+                    {{ __('Tests') }}
                 </x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('student.attendance')" :active="request()->routeIs('student.attendance')">
                     {{ __('Attendance') }}
                 </x-responsive-nav-link>
-                <x-responsive-nav-link :href="route('student.fees')" :active="request()->routeIs('student.fees')">
-                    {{ __('Fees') }}
-                </x-responsive-nav-link>
-
                 <x-responsive-nav-link :href="route('student.certificates')" :active="request()->routeIs('student.certificates')">
                     {{ __('Certificates') }}
-                </x-responsive-nav-link>
-
-                <x-responsive-nav-link :href="route('student.leaderboard')" :active="request()->routeIs('student.leaderboard')">
-                    {{ __('Leaderboard') }}
-                </x-responsive-nav-link>
-
-                <x-responsive-nav-link :href="route('student.helpdesk')" :active="request()->routeIs('student.helpdesk*')">
-                    {{ __('Support') }}
-                </x-responsive-nav-link>
-
-                <x-responsive-nav-link :href="route('student.referral')" :active="request()->routeIs('student.referral')">
-                    {{ __('Referral & Offers') }}
                 </x-responsive-nav-link>
             @endif
 
@@ -636,10 +606,10 @@
                 <x-responsive-nav-link :href="route('teacher.schedule')" :active="request()->routeIs('teacher.schedule')">
                     {{ __('Schedule') }}
                 </x-responsive-nav-link>
-                <x-responsive-nav-link :href="route('teacher.assignments')" :active="request()->routeIs('teacher.assignments')">
+                <x-responsive-nav-link :href="route('teacher.assignments.index')" :active="request()->routeIs('teacher.assignments*')">
                     {{ __('Assignments') }}
                 </x-responsive-nav-link>
-                <x-responsive-nav-link :href="route('teacher.tests')" :active="request()->routeIs('teacher.tests')">
+                <x-responsive-nav-link :href="route('teacher.tests.index')" :active="request()->routeIs('teacher.tests*')">
                     {{ __('Tests') }}
                 </x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('teacher.doubts')" :active="request()->routeIs('teacher.doubts')">
@@ -751,6 +721,22 @@
                 <x-responsive-nav-link :href="route('profile.edit')">
                     {{ __('Profile') }}
                 </x-responsive-nav-link>
+
+                <!-- Student Profile Menu Items -->
+                @if(auth()->user()->hasRole('student'))
+                    <x-responsive-nav-link :href="route('student.support.index')">
+                        {{ __('Support') }}
+                    </x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('student.analytics.index')">
+                        {{ __('Analytics') }}
+                    </x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('student.payments.index')">
+                        {{ __('Payments') }}
+                    </x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('student.referral')">
+                        {{ __('Referral & Offers') }}
+                    </x-responsive-nav-link>
+                @endif
 
                 @if(auth()->user()->hasRole('owner') && Route::has('settings.index'))
                     <x-responsive-nav-link :href="route('settings.index')">

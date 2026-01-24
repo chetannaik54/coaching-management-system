@@ -9,36 +9,47 @@
         <div class="max-w-10xl mx-auto sm:px-6 lg:px-8 space-y-6">
             
             <!-- Attendance Summary by Batch -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                @foreach($batchStats as $stat)
-                    <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                        <div class="p-6">
-                            <div class="flex items-center justify-between mb-4">
-                                <h3 class="text-lg font-medium text-gray-900">{{ $stat['batch']->name }}</h3>
-                                <span class="text-2xl font-bold {{ $stat['percentage'] >= 75 ? 'text-green-600' : ($stat['percentage'] >= 50 ? 'text-yellow-600' : 'text-red-600') }}">
-                                    {{ $stat['percentage'] }}%
-                                </span>
-                            </div>
-                            
-                            <div class="mb-4">
-                                <div class="flex justify-between text-sm text-gray-600 mb-1">
-                                    <span>Present: {{ $stat['present'] }}</span>
-                                    <span>Total: {{ $stat['total'] }}</span>
+            @if(count($batchStats) > 0)
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    @foreach($batchStats as $stat)
+                        <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
+                            <div class="p-6">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h3 class="text-lg font-medium text-gray-900">{{ $stat['batch']->name }}</h3>
+                                    <span class="text-2xl font-bold {{ $stat['percentage'] >= 75 ? 'text-green-600' : ($stat['percentage'] >= 50 ? 'text-yellow-600' : 'text-red-600') }}">
+                                        {{ $stat['percentage'] }}%
+                                    </span>
                                 </div>
-                                <div class="w-full bg-gray-200 rounded-full h-2">
-                                    <div class="h-2 rounded-full {{ $stat['percentage'] >= 75 ? 'bg-green-500' : ($stat['percentage'] >= 50 ? 'bg-yellow-500' : 'bg-red-500') }}" 
-                                         style="width: {{ $stat['percentage'] }}%"></div>
+                                
+                                <div class="mb-4">
+                                    <div class="flex justify-between text-sm text-gray-600 mb-1">
+                                        <span>Present: {{ $stat['present'] }}</span>
+                                        <span>Total: {{ $stat['total'] }}</span>
+                                    </div>
+                                    <div class="w-full bg-gray-200 rounded-full h-2">
+                                        <div class="h-2 rounded-full {{ $stat['percentage'] >= 75 ? 'bg-green-500' : ($stat['percentage'] >= 50 ? 'bg-yellow-500' : 'bg-red-500') }}" 
+                                             style="width: {{ $stat['percentage'] }}%"></div>
+                                    </div>
                                 </div>
-                            </div>
-                            
-                            <div class="text-sm text-gray-600">
-                                <p>Subject: {{ $stat['batch']->subject }}</p>
-                                <p>Teacher: {{ $stat['batch']->teacher->name ?? 'TBA' }}</p>
+                                
+                                <div class="text-sm text-gray-600">
+                                    <p>Subject: {{ $stat['batch']->subject }}</p>
+                                    <p>Teacher: {{ $stat['batch']->teacher->name ?? 'TBA' }}</p>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                @endforeach
-            </div>
+                    @endforeach
+                </div>
+            @else
+                <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                    <p class="text-yellow-800">No batch statistics available. This could mean:</p>
+                    <ul class="list-disc list-inside text-yellow-700 mt-2">
+                        <li>You are not enrolled in any active batches</li>
+                        <li>No attendance has been marked yet</li>
+                        <li>There may be a data synchronization issue</li>
+                    </ul>
+                </div>
+            @endif
 
             <!-- Unified Calendar View for All Batches -->
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
@@ -89,7 +100,10 @@
                         @for($day = 1; $day <= $daysInMonth; $day++)
                             @php
                                 $date = Carbon\Carbon::create($currentYear, $currentMonth, $day);
-                                $dayAttendances = $attendanceRecords->where('date', $date->toDateString());
+                                $dateString = $date->format('Y-m-d');
+                                $dayAttendances = $attendanceRecords->filter(function($record) use ($dateString) {
+                                    return $record->date->format('Y-m-d') === $dateString;
+                                });
                                 
                                 // Determine the status to show (priority: present > late > absent > excused > no class)
                                 $statusColor = 'bg-gray-300';

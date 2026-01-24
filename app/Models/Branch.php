@@ -47,6 +47,21 @@ class Branch extends Model
         return $this->hasMany(Fee::class);
     }
 
+    public function employees()
+    {
+        return $this->hasMany(Employee::class);
+    }
+
+    public function expenses()
+    {
+        return $this->hasMany(Expense::class);
+    }
+
+    public function feeStructures()
+    {
+        return $this->hasMany(FeeStructure::class);
+    }
+
     // Scopes
     public function scopeActive($query)
     {
@@ -56,5 +71,40 @@ class Branch extends Model
     public function scopeInactive($query)
     {
         return $query->where('status', 'inactive');
+    }
+
+    // Hierarchical data access methods
+    public function getActiveBatches()
+    {
+        return $this->batches()->where('status', 'active')->get();
+    }
+
+    public function getActiveEmployees()
+    {
+        return $this->employees()->where('status', 'active')->get();
+    }
+
+    public function getTotalStudents()
+    {
+        return $this->students()->count();
+    }
+
+    public function getTotalExpenses($startDate = null, $endDate = null)
+    {
+        $query = $this->expenses();
+        
+        if ($startDate && $endDate) {
+            $query->whereBetween('expense_date', [$startDate, $endDate]);
+        }
+        
+        return $query->sum('amount');
+    }
+
+    public function getCurrentFeeStructures()
+    {
+        return $this->feeStructures()
+                   ->active()
+                   ->current()
+                   ->get();
     }
 }

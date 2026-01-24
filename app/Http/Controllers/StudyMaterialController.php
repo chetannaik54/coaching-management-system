@@ -12,6 +12,7 @@ class StudyMaterialController extends Controller
     public function __construct()
     {
         $this->middleware(['auth', 'branch.scope']);
+        $this->middleware('study.material.access')->only(['show', 'edit', 'update', 'destroy', 'download', 'view', 'versions', 'restore']);
     }
 
     /**
@@ -19,11 +20,31 @@ class StudyMaterialController extends Controller
      */
     public function index()
     {
-        $this->authorize('study-materials.view');
+        $this->authorize('materials.view');
 
-        $materials = StudyMaterial::with(['batch', 'teacher'])
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
+        $query = StudyMaterial::with(['batch', 'teacher']);
+
+        // Apply role-based filtering
+        $user = auth()->user();
+        
+        if ($user->hasRole('teacher')) {
+            // Teachers can only see materials from their assigned batches
+            $teacherBatches = $user->teachingBatches()->pluck('id')->toArray();
+            $query->whereIn('batch_id', $teacherBatches);
+        } elseif ($user->hasRole('student')) {
+            // Students can only see materials from their enrolled batches
+            $student = $user->student;
+            if ($student) {
+                $studentBatches = $student->enrollments()->pluck('batch_id')->toArray();
+                $query->whereIn('batch_id', $studentBatches);
+            } else {
+                // If no student profile, show no materials
+                $query->whereRaw('1 = 0');
+            }
+        }
+        // Owners and admins see all materials (no additional filtering)
+
+        $materials = $query->orderBy('created_at', 'desc')->paginate(20);
 
         return view('study-materials.index', compact('materials'));
     }
@@ -33,11 +54,18 @@ class StudyMaterialController extends Controller
      */
     public function create()
     {
-        $this->authorize('study-materials.create');
+        $this->authorize('materials.upload');
 
-        $batches = Batch::where('status', 'active')
-            ->orderBy('name')
-            ->get();
+        $query = Batch::where('status', 'active');
+        
+        // Teachers can only upload to their assigned batches
+        $user = auth()->user();
+        if ($user->hasRole('teacher')) {
+            $teacherBatches = $user->teachingBatches()->pluck('id')->toArray();
+            $query->whereIn('id', $teacherBatches);
+        }
+
+        $batches = $query->orderBy('name')->get();
 
         return view('study-materials.create', compact('batches'));
     }
@@ -47,7 +75,7 @@ class StudyMaterialController extends Controller
      */
     public function store(Request $request)
     {
-        $this->authorize('study-materials.create');
+        $this->authorize('materials.upload');
 
         $validated = $request->validate([
             'batch_id' => 'required|exists:batches,id',
@@ -75,9 +103,18 @@ class StudyMaterialController extends Controller
         // Handle file upload
         if ($request->hasFile('file')) {
             $file = $request->file('file');
-            $path = $file->store('study-materials', 'public');
+            $originalFilename = $file->getClientOriginalName();
+            
+            // Generate versioned filename with batch organization
+            $versionedFilename = $material->generateVersionedFilename($originalFilename, $validated['batch_id']);
+            
+            // Store file with versioned name
+            $path = $file->storeAs('study-materials', $versionedFilename, 'public');
+            
             $material->file_path = $path;
             $material->file_size = $file->getSize();
+            $material->original_filename = $originalFilename;
+            $material->version = now()->format('Y-m-d H:i:s');
         }
 
         $material->save();
@@ -91,7 +128,7 @@ class StudyMaterialController extends Controller
      */
     public function show(StudyMaterial $material)
     {
-        $this->authorize('study-materials.view');
+        $this->authorize('materials.view');
 
         $material->load(['batch', 'teacher']);
 
@@ -103,11 +140,18 @@ class StudyMaterialController extends Controller
      */
     public function edit(StudyMaterial $material)
     {
-        $this->authorize('study-materials.edit');
+        $this->authorize('materials.edit');
 
-        $batches = Batch::where('status', 'active')
-            ->orderBy('name')
-            ->get();
+        $query = Batch::where('status', 'active');
+        
+        // Teachers can only edit materials from their assigned batches
+        $user = auth()->user();
+        if ($user->hasRole('teacher')) {
+            $teacherBatches = $user->teachingBatches()->pluck('id')->toArray();
+            $query->whereIn('id', $teacherBatches);
+        }
+
+        $batches = $query->orderBy('name')->get();
 
         return view('study-materials.edit', compact('material', 'batches'));
     }
@@ -117,7 +161,7 @@ class StudyMaterialController extends Controller
      */
     public function update(Request $request, StudyMaterial $material)
     {
-        $this->authorize('study-materials.edit');
+        $this->authorize('materials.edit');
 
         $validated = $request->validate([
             'batch_id' => 'required|exists:batches,id',
@@ -147,9 +191,18 @@ class StudyMaterialController extends Controller
             }
 
             $file = $request->file('file');
-            $path = $file->store('study-materials', 'public');
+            $originalFilename = $file->getClientOriginalName();
+            
+            // Generate versioned filename with batch organization
+            $versionedFilename = $material->generateVersionedFilename($originalFilename, $validated['batch_id']);
+            
+            // Store file with versioned name
+            $path = $file->storeAs('study-materials', $versionedFilename, 'public');
+            
             $validated['file_path'] = $path;
             $validated['file_size'] = $file->getSize();
+            $validated['original_filename'] = $originalFilename;
+            $validated['version'] = now()->format('Y-m-d H:i:s');
         }
 
         $material->update($validated);
@@ -163,7 +216,7 @@ class StudyMaterialController extends Controller
      */
     public function destroy(StudyMaterial $material)
     {
-        $this->authorize('study-materials.delete');
+        $this->authorize('materials.delete');
 
         // Delete file if exists
         if ($material->file_path) {
@@ -181,12 +234,94 @@ class StudyMaterialController extends Controller
      */
     public function download(StudyMaterial $material)
     {
-        $this->authorize('study-materials.view');
+        $this->authorize('materials.download');
 
         if (!$material->file_path) {
             return back()->with('error', 'File not available for download.');
         }
 
-        return Storage::disk('public')->download($material->file_path, $material->title);
+        return Storage::disk('public')->download(
+            $material->file_path, 
+            $material->original_filename ?: $material->title
+        );
+    }
+
+    /**
+     * View study material file in browser (for supported file types)
+     */
+    public function view(StudyMaterial $material)
+    {
+        $this->authorize('materials.view');
+
+        if (!$material->file_path) {
+            return back()->with('error', 'File not available for viewing.');
+        }
+
+        $filePath = storage_path('app/public/' . $material->file_path);
+        
+        if (!file_exists($filePath)) {
+            return back()->with('error', 'File not found.');
+        }
+
+        $mimeType = mime_content_type($filePath);
+        $viewableTypes = [
+            'application/pdf',
+            'image/jpeg',
+            'image/png',
+            'image/gif',
+            'image/webp',
+            'text/plain',
+        ];
+
+        if (in_array($mimeType, $viewableTypes)) {
+            return response()->file($filePath, [
+                'Content-Type' => $mimeType,
+                'Content-Disposition' => 'inline; filename="' . ($material->original_filename ?: $material->title) . '"'
+            ]);
+        }
+
+        // For non-viewable files, redirect to download
+        return $this->download($material);
+    }
+
+    /**
+     * Show version history for a study material
+     */
+    public function versions(StudyMaterial $material)
+    {
+        $this->authorize('materials.view');
+
+        $versions = StudyMaterial::where('batch_id', $material->batch_id)
+            ->where('title', $material->title)
+            ->with(['teacher'])
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        return view('study-materials.versions', compact('material', 'versions'));
+    }
+
+    /**
+     * Restore a specific version of study material
+     */
+    public function restore(StudyMaterial $material, StudyMaterial $version)
+    {
+        $this->authorize('materials.edit');
+
+        // Validate that the version belongs to the same material
+        if ($version->batch_id !== $material->batch_id || $version->title !== $material->title) {
+            return back()->with('error', 'Invalid version selected.');
+        }
+
+        // Create a new version based on the selected version
+        $newMaterial = $material->replicate();
+        $newMaterial->file_path = $version->file_path;
+        $newMaterial->file_size = $version->file_size;
+        $newMaterial->original_filename = $version->original_filename;
+        $newMaterial->version = now()->format('Y-m-d H:i:s');
+        $newMaterial->teacher_id = auth()->id();
+        $newMaterial->save();
+
+        return redirect()->route('study-materials.show', $newMaterial)
+            ->with('success', 'Version restored successfully.');
     }
 }

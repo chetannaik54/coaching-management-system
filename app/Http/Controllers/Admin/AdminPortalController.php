@@ -228,9 +228,35 @@ class AdminPortalController extends Controller
     }
 
     // 26. Reports & Analytics - Test Performance
-    public function reportTestPerformance()
+    public function reportTestPerformance(Request $request)
     {
-        return view('admin.reports.test-performance');
+        $testAnalyticsService = new \App\Services\TestAnalyticsService();
+        
+        $filters = [
+            'test_id' => $request->get('test_id', 'all'),
+            'batch_id' => $request->get('batch_id', 'all'),
+            'date_from' => $request->get('date_from'),
+            'date_to' => $request->get('date_to'),
+        ];
+
+        $analytics = $testAnalyticsService->getTestPerformanceAnalytics($filters);
+        
+        // Get available tests and batches for filters
+        $testsQuery = Test::with('batch');
+        $batchesQuery = Batch::query();
+        
+        // Apply branch scope for non-owners
+        if (!auth()->user()->hasRole('owner')) {
+            $testsQuery->whereHas('batch', function ($q) {
+                $q->where('branch_id', auth()->user()->branch_id);
+            });
+            $batchesQuery->where('branch_id', auth()->user()->branch_id);
+        }
+        
+        $tests = $testsQuery->orderBy('created_at', 'desc')->get();
+        $batches = $batchesQuery->where('status', 'active')->orderBy('name')->get();
+
+        return view('admin.reports.test-performance', compact('analytics', 'tests', 'batches', 'filters'));
     }
 
     // 27. Reports & Analytics - Student Engagement

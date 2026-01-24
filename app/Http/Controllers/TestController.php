@@ -19,10 +19,18 @@ class TestController extends Controller
      */
     public function index()
     {
-        $this->authorize('tests.view');
+        $this->authorize('viewAny', Test::class);
 
-        $tests = Test::with(['batch', 'teacher'])
-            ->paginate(20);
+        $query = Test::with(['batch', 'teacher']);
+        
+        // Apply branch scope for non-owners
+        if (!auth()->user()->hasRole('owner')) {
+            $query->whereHas('batch', function ($q) {
+                $q->where('branch_id', auth()->user()->branch_id);
+            });
+        }
+
+        $tests = $query->paginate(20);
 
         return view('tests.index', compact('tests'));
     }
@@ -32,12 +40,16 @@ class TestController extends Controller
      */
     public function create()
     {
-        $this->authorize('tests.create');
+        $this->authorize('create', Test::class);
 
-        $batches = Batch::where('status', 'active')
-            ->orderBy('name')
-            ->get();
+        $batchesQuery = Batch::where('status', 'active');
+        
+        // Apply branch scope for non-owners
+        if (!auth()->user()->hasRole('owner')) {
+            $batchesQuery->where('branch_id', auth()->user()->branch_id);
+        }
 
+        $batches = $batchesQuery->orderBy('name')->get();
         $testTypes = ['quiz', 'midterm', 'final', 'practice'];
 
         return view('tests.create', compact('batches', 'testTypes'));
@@ -48,7 +60,7 @@ class TestController extends Controller
      */
     public function store(Request $request)
     {
-        $this->authorize('tests.create');
+        $this->authorize('create', Test::class);
 
         $validated = $request->validate([
             'batch_id' => 'required|exists:batches,id',
@@ -61,6 +73,14 @@ class TestController extends Controller
             'type' => 'required|in:quiz,midterm,final,practice',
             'status' => 'required|in:draft,published,closed',
         ]);
+
+        // Verify batch access for non-owners
+        if (!auth()->user()->hasRole('owner')) {
+            $batch = Batch::findOrFail($validated['batch_id']);
+            if ($batch->branch_id !== auth()->user()->branch_id) {
+                abort(403, 'Unauthorized access to this batch.');
+            }
+        }
 
         Test::create([
             'batch_id' => $validated['batch_id'],
@@ -85,7 +105,7 @@ class TestController extends Controller
      */
     public function show(Test $test)
     {
-        $this->authorize('tests.view');
+        $this->authorize('view', $test);
 
         $test->load(['batch', 'teacher', 'attempts']);
 
@@ -97,12 +117,16 @@ class TestController extends Controller
      */
     public function edit(Test $test)
     {
-        $this->authorize('tests.edit');
+        $this->authorize('update', $test);
 
-        $batches = Batch::where('status', 'active')
-            ->orderBy('name')
-            ->get();
+        $batchesQuery = Batch::where('status', 'active');
+        
+        // Apply branch scope for non-owners
+        if (!auth()->user()->hasRole('owner')) {
+            $batchesQuery->where('branch_id', auth()->user()->branch_id);
+        }
 
+        $batches = $batchesQuery->orderBy('name')->get();
         $testTypes = ['quiz', 'midterm', 'final', 'practice'];
 
         return view('tests.edit', compact('test', 'batches', 'testTypes'));
@@ -113,7 +137,7 @@ class TestController extends Controller
      */
     public function update(Request $request, Test $test)
     {
-        $this->authorize('tests.edit');
+        $this->authorize('update', $test);
 
         $validated = $request->validate([
             'batch_id' => 'required|exists:batches,id',
@@ -126,6 +150,14 @@ class TestController extends Controller
             'type' => 'required|in:quiz,midterm,final,practice',
             'status' => 'required|in:draft,published,closed',
         ]);
+
+        // Verify batch access for non-owners
+        if (!auth()->user()->hasRole('owner')) {
+            $batch = Batch::findOrFail($validated['batch_id']);
+            if ($batch->branch_id !== auth()->user()->branch_id) {
+                abort(403, 'Unauthorized access to this batch.');
+            }
+        }
 
         $test->update([
             'batch_id' => $validated['batch_id'],
@@ -148,7 +180,7 @@ class TestController extends Controller
      */
     public function destroy(Test $test)
     {
-        $this->authorize('tests.delete');
+        $this->authorize('delete', $test);
 
         $test->delete();
 

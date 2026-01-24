@@ -1,76 +1,69 @@
-@extends('layouts.app')
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+            {{ $test->title }}
+        </h2>
+    </x-slot>
 
-@section('title', 'Test Details - ' . $test->title)
-
-@section('content')
-<div class="container-fluid">
-    <div class="row justify-content-center">
-        <div class="col-lg-8">
-            <div class="card">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">
-                        <i class="fas fa-clipboard-list"></i> {{ $test->title }}
-                    </h4>
-                </div>
-                <div class="card-body">
-                    <div class="row mb-4">
-                        <div class="col-md-8">
-                            <h5>Test Information</h5>
-                            <p class="text-muted">{{ $test->description }}</p>
+    <div class="py-12">
+        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
+            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
+                <div class="p-6 bg-white border-b border-gray-200">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                        <div class="lg:col-span-2">
+                            <h3 class="text-lg font-semibold text-gray-900 mb-3">Test Information</h3>
+                            <p class="text-gray-600 mb-4">{{ $test->description }}</p>
                             
-                            <div class="row">
-                                <div class="col-sm-6 mb-3">
-                                    <strong>Batch:</strong><br>
-                                    <span class="badge badge-primary">{{ $test->batch->name }}</span>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <span class="text-sm font-medium text-gray-500">Batch</span>
+                                    <p class="text-sm text-gray-900">{{ $test->batch->name }}</p>
                                 </div>
-                                <div class="col-sm-6 mb-3">
-                                    <strong>Type:</strong><br>
-                                    <span class="badge badge-info">{{ ucfirst($test->type) }}</span>
+                                <div>
+                                    <span class="text-sm font-medium text-gray-500">Type</span>
+                                    <p class="text-sm text-gray-900">{{ ucfirst($test->type) }}</p>
                                 </div>
-                                <div class="col-sm-6 mb-3">
-                                    <strong>Duration:</strong><br>
-                                    <i class="fas fa-clock text-warning"></i> {{ $test->duration_minutes }} minutes
+                                <div>
+                                    <span class="text-sm font-medium text-gray-500">Duration</span>
+                                    <p class="text-sm text-gray-900">{{ $test->duration_minutes }} minutes</p>
                                 </div>
-                                <div class="col-sm-6 mb-3">
-                                    <strong>Total Marks:</strong><br>
-                                    <i class="fas fa-star text-success"></i> {{ $test->total_marks }} marks
+                                <div>
+                                    <span class="text-sm font-medium text-gray-500">Total Marks</span>
+                                    <p class="text-sm text-gray-900">{{ $test->total_marks }} marks</p>
                                 </div>
-                                <div class="col-sm-6 mb-3">
-                                    <strong>Questions:</strong><br>
-                                    <i class="fas fa-question-circle text-info"></i> {{ count($test->questions ?? []) }} questions
+                                <div>
+                                    <span class="text-sm font-medium text-gray-500">Questions</span>
+                                    <p class="text-sm text-gray-900">{{ $test->testQuestions->count() }} questions</p>
                                 </div>
-                                <div class="col-sm-6 mb-3">
-                                    <strong>Teacher:</strong><br>
-                                    <i class="fas fa-user text-primary"></i> {{ $test->teacher->name }}
+                                <div>
+                                    <span class="text-sm font-medium text-gray-500">Teacher</span>
+                                    <p class="text-sm text-gray-900">{{ $test->teacher->name }}</p>
                                 </div>
                             </div>
                         </div>
                         
-                        <div class="col-md-4">
-                            <div class="card bg-light">
-                                <div class="card-body text-center">
-                                    <h5>Test Schedule</h5>
-                                    <div class="mb-2">
-                                        <i class="fas fa-calendar-alt text-primary"></i>
-                                        <strong>{{ $test->start_time->format('M d, Y') }}</strong>
+                        <div>
+                            <div class="bg-gray-50 rounded-lg p-4">
+                                <h4 class="font-semibold text-gray-900 mb-3 text-center">Test Schedule</h4>
+                                <div class="text-center space-y-2">
+                                    <div class="text-sm">
+                                        <span class="font-medium">{{ $test->start_time->format('M d, Y') }}</span>
                                     </div>
-                                    <div class="mb-2">
-                                        <i class="fas fa-clock text-success"></i>
+                                    <div class="text-sm text-gray-600">
                                         {{ $test->start_time->format('h:i A') }} - {{ $test->end_time->format('h:i A') }}
                                     </div>
                                     
                                     @if($test->isActive())
-                                        <div class="alert alert-success mt-3">
-                                            <i class="fas fa-play-circle"></i> Test is Active Now!
+                                        <div class="bg-green-100 text-green-800 px-3 py-2 rounded-md text-sm font-medium">
+                                            🟢 Test is Active Now!
                                         </div>
                                     @elseif($test->isUpcoming())
-                                        <div class="alert alert-warning mt-3">
-                                            <i class="fas fa-hourglass-half"></i> 
-                                            Starts {{ $test->start_time->diffForHumans() }}
+                                        <div class="bg-yellow-100 text-yellow-800 px-3 py-2 rounded-md text-sm font-medium">
+                                            ⏳ Starts {{ $test->start_time->diffForHumans() }}
                                         </div>
                                     @else
-                                        <div class="alert alert-secondary mt-3">
-                                            <i class="fas fa-times-circle"></i> Test has ended
+                                        <div class="bg-gray-100 text-gray-800 px-3 py-2 rounded-md text-sm font-medium">
+                                            ❌ Test has ended
                                         </div>
                                     @endif
                                 </div>
@@ -79,93 +72,85 @@
                     </div>
                     
                     @if($attempt)
-                        <div class="alert alert-info">
-                            <h5><i class="fas fa-info-circle"></i> Your Attempt Status</h5>
+                        <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                            <h4 class="font-semibold text-blue-900 mb-2">Your Attempt Status</h4>
                             @if($attempt->isCompleted())
-                                <p class="mb-2">You have already completed this test.</p>
-                                <p class="mb-0">
-                                    <strong>Score:</strong> {{ $attempt->marks_obtained }}/{{ $test->total_marks }} 
-                                    ({{ $attempt->getPercentage() }}%)
-                                </p>
-                                <p class="mb-0">
-                                    <strong>Submitted:</strong> {{ $attempt->submitted_at->format('M d, Y h:i A') }}
-                                </p>
+                                <p class="text-blue-800 mb-2">You have already completed this test.</p>
+                                <div class="text-sm text-blue-700">
+                                    <p><strong>Score:</strong> {{ $attempt->marks_obtained }}/{{ $test->total_marks }} ({{ $attempt->getPercentage() }}%)</p>
+                                    <p><strong>Submitted:</strong> {{ $attempt->submitted_at->format('M d, Y h:i A') }}</p>
+                                </div>
                             @else
-                                <p class="mb-2">You have an incomplete attempt for this test.</p>
-                                <p class="mb-0">
-                                    <strong>Started:</strong> {{ $attempt->started_at->format('M d, Y h:i A') }}
-                                </p>
-                                <p class="mb-0">
-                                    <strong>Remaining Time:</strong> {{ $attempt->getRemainingTime() }} minutes
-                                </p>
+                                <p class="text-blue-800 mb-2">You have an incomplete attempt for this test.</p>
+                                <div class="text-sm text-blue-700">
+                                    <p><strong>Started:</strong> {{ $attempt->started_at->format('M d, Y h:i A') }}</p>
+                                    <p><strong>Remaining Time:</strong> {{ $attempt->getRemainingTime() }} minutes</p>
+                                </div>
                             @endif
                         </div>
                     @endif
                     
-                    <div class="card bg-light">
-                        <div class="card-body">
-                            <h5><i class="fas fa-exclamation-triangle text-warning"></i> Important Instructions</h5>
-                            <ul class="mb-0">
-                                <li>Make sure you have a stable internet connection</li>
-                                <li>The test will auto-submit when time expires</li>
-                                <li>You can save answers and come back during the test duration</li>
-                                <li>Once submitted, you cannot change your answers</li>
-                                <li>Do not refresh the page during the test</li>
-                                <li>Contact your teacher if you face any technical issues</li>
-                            </ul>
-                        </div>
+                    <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
+                        <h4 class="font-semibold text-yellow-900 mb-3">⚠️ Important Instructions</h4>
+                        <ul class="text-sm text-yellow-800 space-y-1">
+                            <li>• Make sure you have a stable internet connection</li>
+                            <li>• The test will auto-submit when time expires</li>
+                            <li>• You can save answers and come back during the test duration</li>
+                            <li>• Once submitted, you cannot change your answers</li>
+                            <li>• Do not refresh the page during the test</li>
+                            <li>• Contact your teacher if you face any technical issues</li>
+                        </ul>
                     </div>
                 </div>
                 
-                <div class="card-footer text-center">
+                <div class="px-6 py-4 bg-gray-50 border-t border-gray-200 text-center">
                     @if($attempt && $attempt->isCompleted())
-                        <a href="{{ route('student.tests.result', $attempt) }}" class="btn btn-primary btn-lg">
-                            <i class="fas fa-chart-line"></i> View Your Result
+                        <a href="{{ route('student.tests.result', [$test, $attempt]) }}" class="inline-flex items-center px-4 py-2 bg-blue-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-blue-700 mr-3">
+                            📊 View Your Result
                         </a>
-                        <a href="{{ route('student.tests.index') }}" class="btn btn-outline-secondary btn-lg ml-2">
-                            <i class="fas fa-arrow-left"></i> Back to Tests
+                        <a href="{{ route('student.tests.index') }}" class="inline-flex items-center px-4 py-2 bg-gray-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-700">
+                            ← Back to Tests
                         </a>
                     @elseif($attempt && !$attempt->isCompleted())
                         @if($attempt->getRemainingTime() > 0)
-                            <a href="{{ route('student.tests.attempt', $attempt) }}" class="btn btn-warning btn-lg">
-                                <i class="fas fa-play"></i> Resume Test ({{ $attempt->getRemainingTime() }} min left)
+                            <a href="{{ route('student.tests.take', [$test, $attempt]) }}" class="inline-flex items-center px-4 py-2 bg-yellow-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-yellow-700 mr-3">
+                                ▶️ Resume Test ({{ $attempt->getRemainingTime() }} min left)
                             </a>
                         @else
-                            <div class="alert alert-danger">
-                                <i class="fas fa-times-circle"></i> Time has expired for this test
+                            <div class="bg-red-100 text-red-800 px-4 py-2 rounded-md text-sm font-medium mb-3">
+                                ❌ Time has expired for this test
                             </div>
                         @endif
-                        <a href="{{ route('student.tests.index') }}" class="btn btn-outline-secondary btn-lg ml-2">
-                            <i class="fas fa-arrow-left"></i> Back to Tests
+                        <a href="{{ route('student.tests.index') }}" class="inline-flex items-center px-4 py-2 bg-gray-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-700">
+                            ← Back to Tests
                         </a>
-                    @elseif($test->isActive())
-                        <form action="{{ route('student.tests.start', $test) }}" method="POST" class="d-inline">
+                    @elseif($test->isActive() && $canAttempt)
+                        <form action="{{ route('student.tests.start', $test) }}" method="POST" class="inline">
                             @csrf
-                            <button type="submit" class="btn btn-success btn-lg" onclick="return confirm('Are you ready to start the test? Make sure you have enough time to complete it.')">
-                                <i class="fas fa-play-circle"></i> Start Test Now
+                            <button type="submit" class="inline-flex items-center px-4 py-2 bg-green-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-green-700 mr-3" onclick="return confirm('Are you ready to start the test? Make sure you have enough time to complete it.')">
+                                🚀 Start Test Now
                             </button>
                         </form>
-                        <a href="{{ route('student.tests.index') }}" class="btn btn-outline-secondary btn-lg ml-2">
-                            <i class="fas fa-arrow-left"></i> Back to Tests
+                        <a href="{{ route('student.tests.index') }}" class="inline-flex items-center px-4 py-2 bg-gray-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-700">
+                            ← Back to Tests
                         </a>
                     @elseif($test->isUpcoming())
-                        <button class="btn btn-secondary btn-lg" disabled>
-                            <i class="fas fa-clock"></i> Test Not Started Yet
+                        <button class="inline-flex items-center px-4 py-2 bg-gray-400 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest cursor-not-allowed mr-3" disabled>
+                            ⏰ Test Not Started Yet
                         </button>
-                        <a href="{{ route('student.tests.index') }}" class="btn btn-outline-secondary btn-lg ml-2">
-                            <i class="fas fa-arrow-left"></i> Back to Tests
+                        <a href="{{ route('student.tests.index') }}" class="inline-flex items-center px-4 py-2 bg-gray-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-700">
+                            ← Back to Tests
                         </a>
                     @else
-                        <button class="btn btn-outline-secondary btn-lg" disabled>
-                            <i class="fas fa-times-circle"></i> Test Has Ended
+                        <button class="inline-flex items-center px-4 py-2 bg-gray-400 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest cursor-not-allowed mr-3" disabled>
+                            ❌ Test Has Ended
                         </button>
-                        <a href="{{ route('student.tests.index') }}" class="btn btn-outline-secondary btn-lg ml-2">
-                            <i class="fas fa-arrow-left"></i> Back to Tests
+                        <a href="{{ route('student.tests.index') }}" class="inline-flex items-center px-4 py-2 bg-gray-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-700">
+                            ← Back to Tests
                         </a>
                     @endif
                 </div>
             </div>
         </div>
     </div>
-</div>
-@endsection
+</x-app-layout>

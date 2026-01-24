@@ -43,7 +43,7 @@
                                            class="block w-full bg-orange-500 hover:bg-orange-700 text-white text-center font-bold py-2 px-4 rounded">
                                             Continue Test
                                         </a>
-                                    @elseif($test->canStudentAttempt(Auth::user()->student->id))
+                                    @elseif($test->canStudentAttempt(Auth::user()->student->id ?? 0))
                                         <a href="{{ route('student.tests.show', $test) }}" 
                                            class="block w-full bg-green-500 hover:bg-green-700 text-white text-center font-bold py-2 px-4 rounded">
                                             Start Test
