@@ -67,12 +67,17 @@ return [
         'route' => env('MSG91_ROUTE', '4'),
     ],
 
-    // WhatsApp Configuration
+    // WhatsApp Business API Configuration
     'whatsapp' => [
-        'provider' => env('WHATSAPP_PROVIDER', 'twilio'),
+        'provider' => env('WHATSAPP_PROVIDER', 'business_api'),
+        'api_url' => env('WHATSAPP_API_URL', 'https://graph.facebook.com/v18.0'),
+        'access_token' => env('WHATSAPP_ACCESS_TOKEN'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'app_secret' => env('WHATSAPP_APP_SECRET'),
+        'webhook_verify_token' => env('WHATSAPP_WEBHOOK_VERIFY_TOKEN'),
     ],
 
-    // WhatsApp Business API Configuration
+    // Legacy WhatsApp Business API Configuration (for backward compatibility)
     'whatsapp_business' => [
         'access_token' => env('WHATSAPP_BUSINESS_ACCESS_TOKEN'),
         'phone_number_id' => env('WHATSAPP_BUSINESS_PHONE_NUMBER_ID'),

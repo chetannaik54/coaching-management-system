@@ -62,6 +62,11 @@ class User extends Authenticatable
         return $this->hasMany(Batch::class, 'teacher_id');
     }
 
+    public function batches()
+    {
+        return $this->teachingBatches();
+    }
+
     public function assignedLeads()
     {
         return $this->hasMany(Lead::class, 'assigned_to');

@@ -64,6 +64,11 @@ class Student extends Model
                     ->with('teacher:id,name');
     }
 
+    public function batch()
+    {
+        return $this->batches()->first();
+    }
+
     public function attendances()
     {
         return $this->hasMany(Attendance::class);
@@ -107,6 +112,11 @@ class Student extends Model
     public function referredBy()
     {
         return $this->hasMany(Referral::class, 'referred_student_id');
+    }
+
+    public function riskScore()
+    {
+        return $this->hasOne(StudentRiskScore::class);
     }
 
     // Scopes

@@ -69,6 +69,11 @@ class Lead extends Model
         return $this->belongsTo(Student::class, 'converted_to_student_id');
     }
 
+    public function followUps()
+    {
+        return $this->hasMany(LeadFollowup::class);
+    }
+
     // Scopes
     public function scopeNew($query)
     {

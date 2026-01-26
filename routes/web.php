@@ -558,6 +558,16 @@ Route::middleware(['auth', 'branch.scope'])->group(function () {
             Route::get('/integrations', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'integrations'])->name('integrations');
         });
         
+        // AUTOMATION SYSTEM - Intelligent automation management
+        Route::prefix('automation')->name('automation.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Owner\AutomationController::class, 'index'])->name('index');
+            Route::get('/rules', [\App\Http\Controllers\Owner\AutomationController::class, 'rules'])->name('rules');
+            Route::get('/summaries', [\App\Http\Controllers\Owner\AutomationController::class, 'summaries'])->name('summaries');
+            Route::post('/generate-summary', [\App\Http\Controllers\Owner\AutomationController::class, 'generateSummary'])->name('generate-summary');
+            Route::patch('/rules/{rule}/toggle', [\App\Http\Controllers\Owner\AutomationController::class, 'toggleRule'])->name('rules.toggle');
+            Route::get('/statistics', [\App\Http\Controllers\Owner\AutomationController::class, 'statistics'])->name('statistics');
+        });
+        
         // AUDIT & HISTORY - Trust & accountability
         Route::prefix('audit')->name('audit.')->group(function () {
             Route::get('/activity-log', [\App\Http\Controllers\Owner\OwnerHealthController::class, 'activityLog'])->name('activity-log');
@@ -668,4 +678,10 @@ Route::middleware(['auth', 'branch.scope'])->group(function () {
             Route::get('/data-backup', [\App\Http\Controllers\Owner\OwnerPortalController::class, 'dataBackup'])->name('data-backup');
         });
     });
+});
+
+// WhatsApp Webhook Routes (outside auth middleware for webhook access)
+Route::prefix('webhooks')->name('webhooks.')->group(function () {
+    Route::get('/whatsapp', [\App\Http\Controllers\WhatsAppWebhookController::class, 'verify'])->name('whatsapp.verify');
+    Route::post('/whatsapp', [\App\Http\Controllers\WhatsAppWebhookController::class, 'handle'])->name('whatsapp.handle');
 });

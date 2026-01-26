@@ -75,6 +75,34 @@ class AppServiceProvider extends ServiceProvider
 
         // Register ReportService
         $this->app->singleton(\App\Services\ReportService::class);
+
+        // Register Automation Services
+        $this->app->singleton(\App\Services\WhatsAppService::class);
+        $this->app->singleton(\App\Services\RiskCalculationService::class);
+        $this->app->singleton(\App\Services\DailySummaryService::class);
+        $this->app->singleton(\App\Services\AutomationEngine::class);
+        
+        // Register Phase 3 Automation Services
+        $this->app->singleton(\App\Services\AttendanceAutomationService::class);
+        $this->app->singleton(\App\Services\FeeReminderService::class);
+        $this->app->singleton(\App\Services\AcademicAutomationService::class);
+        
+        // Register Phase 4 Automation Services
+        $this->app->singleton(\App\Services\ClassLoggingService::class);
+        $this->app->singleton(\App\Services\TeacherAlertService::class);
+        $this->app->singleton(\App\Services\ScheduleAutomationService::class);
+        $this->app->singleton(\App\Services\SubstituteManagementService::class);
+        
+        // Register Phase 5 Automation Services
+        $this->app->singleton(\App\Services\LeadAutomationService::class);
+        
+        // Register Phase 6 Automation Services
+        $this->app->singleton(\App\Services\AutomationCacheService::class);
+        $this->app->singleton(\App\Services\AutomationPerformanceService::class);
+        $this->app->singleton(\App\Services\AutomationAnalyticsService::class);
+        
+        // Register NotificationService
+        $this->app->singleton(\App\Services\NotificationService::class);
     }
 
     /**

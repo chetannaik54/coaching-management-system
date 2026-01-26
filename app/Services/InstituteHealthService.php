@@ -12,6 +12,7 @@ use App\Models\Enrollment;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Collection;
 
 class InstituteHealthService
 {
@@ -475,8 +476,13 @@ class InstituteHealthService
         return $totalBilled > 0 ? ($totalCollected / $totalBilled) * 100 : 85; // Default 85%
     }
 
-    protected function getCollectionForecast(Collection $upcomingDues): array
+    protected function getCollectionForecast($upcomingDues): array
     {
+        // Ensure we have a Support Collection for consistent behavior
+        if ($upcomingDues instanceof \Illuminate\Database\Eloquent\Collection) {
+            $upcomingDues = collect($upcomingDues);
+        }
+        
         // Group by week and calculate expected collections
         $forecast = [];
         $weeks = ['Week 1', 'Week 2', 'Week 3', 'Week 4'];

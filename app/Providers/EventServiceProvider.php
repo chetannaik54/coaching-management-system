@@ -36,16 +36,16 @@ class EventServiceProvider extends ServiceProvider
         ],
         AssignmentGraded::class => [
             SendAssignmentGradedNotification::class,
+            \App\Listeners\AcademicAutomationListener::class,
         ],
-        // AttendanceMarked::class => [
-        //     BroadcastDashboardUpdates::class . '@handleAttendanceMarked',
-        // ],
-        // StudentEnrolled::class => [
-        //     BroadcastDashboardUpdates::class . '@handleStudentEnrolled',
-        // ],
-        // FeePaymentReceived::class => [
-        //     BroadcastDashboardUpdates::class . '@handleFeePaymentReceived',
-        // ],
+        AttendanceMarked::class => [
+            \App\Listeners\AttendanceAutomationListener::class,
+            // BroadcastDashboardUpdates::class . '@handleAttendanceMarked',
+        ],
+        FeePaymentReceived::class => [
+            \App\Listeners\FeeAutomationListener::class,
+            // BroadcastDashboardUpdates::class . '@handleFeePaymentReceived',
+        ],
         // LeadStatusChanged::class => [
         //     BroadcastDashboardUpdates::class . '@handleLeadStatusChanged',
         // ],
